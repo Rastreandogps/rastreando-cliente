@@ -1355,7 +1355,7 @@ async function iniciar(){
       // 05/12/2026 (dono): quem já agendou pode agendar de novo (outro veículo, outro serviço)
       var nv = document.createElement('button'); nv.type = 'button'; nv.textContent = '➕ Fazer um novo agendamento';
       nv.style.cssText = 'display:block;margin:14px auto 0;padding:12px 18px;border:0;border-radius:12px;background:#1e3a6e;color:#fff;font:700 15px inherit;cursor:pointer';
-      nv.onclick = function(){ try { localStorage.removeItem(LOCAL_KEY); localStorage.removeItem(PEND_KEY); } catch (e) {} location.reload(); };
+      nv.onclick = function(){ try { localStorage.removeItem(LOCAL_KEY); } catch (e) {} location.reload(); };
       var fm = wrap.querySelector('.fim'); (fm || wrap).appendChild(nv); rolar();
       return; }
     var m = /[?&]ind=([A-Za-z0-9]{6})(?:&|$)/.exec(location.search);
