@@ -1164,6 +1164,7 @@ select.invalid {
     var p=_hojeISOAgend.split('-'); return p[2]+'/'+p[1]+'/'+p[0];
   })();
   var _hojeBloquedoAdmin = false;
+  var _diasBloqAdmin = {}; /* 05/12/2026 (dono): dias sem agendamento marcados no APP Técnico */
   var modalAgendaCheia = document.getElementById('modalAgendaCheia');
   var modalAgendaCheiaFechar = document.getElementById('modalAgendaCheiaFechar');
   var _avisouAgendaCheia = false;
@@ -1179,6 +1180,8 @@ select.invalid {
       var d = snap && snap.exists ? (snap.data()||{}) : {};
       var antes = _hojeBloquedoAdmin;
       _hojeBloquedoAdmin = !!d.ativo && d.data === _hojeEmBRAgend;
+      var _antesDias = JSON.stringify(_diasBloqAdmin); _diasBloqAdmin = {}; (Array.isArray(d.datas) ? d.datas : []).forEach(function(x){ _diasBloqAdmin[String(x)] = 1; });
+      if (_antesDias !== JSON.stringify(_diasBloqAdmin) && dataInput.value && dataInput.value !== _hojeISOAgend) atualizarStatusData();
       if (_hojeBloquedoAdmin !== antes && dataInput.value === _hojeISOAgend) {
         if (!_hojeBloquedoAdmin) _avisouAgendaCheia = false;
         atualizarStatusData();
@@ -1199,6 +1202,7 @@ select.invalid {
       if (!_avisouAgendaCheia) { _avisouAgendaCheia = true; abrirModalAgendaCheia(); }
       return 'Nossa agenda para hoje está cheia. Escolha outra data.';
     }
+    if (iso && _diasBloqAdmin[iso]) return 'Nossa agenda para ' + (iso === _hojeISOAgend ? 'hoje' : iso.slice(8) + '/' + iso.slice(5, 7)) + ' está cheia. Escolha outra data.';
     return erroData(iso);
   }
 
