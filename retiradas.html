@@ -154,7 +154,7 @@ main{flex:1;min-height:0;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-10-v18-baixa-admin';
+const VERSAO = '2026-12-10-v19-moto-atras';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const ICV = 'https://gps.rastreandogpsbr.com.br/icv/';
 const LINK_PAG = 'https://app.rastreandogpsbr.com.br/regularizar.html'; // v10 (dono): vai só o link, sem texto
@@ -352,7 +352,7 @@ function desenharMapa() {
   (D.motos || []).forEach((mo) => {
     vm[mo.tecnico] = 1; pts.push([mo.lat, mo.lng]);
     const ic = L.divIcon({ className: '', iconSize: [46, 46], iconAnchor: [23, 23], html: '<div class="pino ' + (mo.online ? (mo.vel >= 5 ? 'mov' : 'on') : 'off') + '"><div class="rot motorot">🏍 ' + esc(mo.tecnico) + (mo.vel >= 5 ? ' · ' + mo.vel + ' km/h' : '') + '</div><div class="anel" style="border-color:#7c3aed"></div><img src="' + iconeUrl(mo.icone, '') + '" alt=""></div>' });
-    if (!marcMotos[mo.tecnico]) marcMotos[mo.tecnico] = L.marker([mo.lat, mo.lng], { icon: ic, zIndexOffset: 800 }).addTo(mapa); else { marcMotos[mo.tecnico].setLatLng([mo.lat, mo.lng]); marcMotos[mo.tecnico].setIcon(ic); }
+    if (!marcMotos[mo.tecnico]) marcMotos[mo.tecnico] = L.marker([mo.lat, mo.lng], { icon: ic, zIndexOffset: -1000, interactive: false }) /* v19 (dono): a moto fica atrás e não pega o toque, para dar para tocar no cliente que está junto dela */.addTo(mapa); else { marcMotos[mo.tecnico].setLatLng([mo.lat, mo.lng]); marcMotos[mo.tecnico].setIcon(ic); }
   });
   Object.keys(marcMotos).forEach((k) => { if (!vm[k]) { marcMotos[k].remove(); delete marcMotos[k]; } });
   desenharRotas();
