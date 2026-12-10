@@ -134,7 +134,7 @@ main{flex:1;min-height:0;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-10-v12-baixa-receber';
+const VERSAO = '2026-12-10-v13';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const ICV = 'https://gps.rastreandogpsbr.com.br/icv/';
 const LINK_PAG = 'https://app.rastreandogpsbr.com.br/regularizar.html'; // v10 (dono): vai só o link, sem texto
@@ -250,7 +250,7 @@ function acoes(it, m) {
   return '<div class="acts">' +
     (m.tipo !== 'sem' ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + m.lat + ',' + m.lng + '">🧭 Rota</a>' : '') +
     (t.length >= 10 ? '<a class="zap" target="_blank" rel="noopener" onclick="contato(\'' + esc(it.id) + '\')" href="https://wa.me/55' + t + '">WhatsApp</a><a class="pag" target="_blank" rel="noopener" onclick="contato(\'' + esc(it.id) + '\',\'link\')" href="https://wa.me/55' + t + '?text=' + encodeURIComponent(LINK_PAG) + '">💳 Link de pagamento</a>' : '') +
-    '<button class="cam" onclick="prAbrir(\'' + esc(it.id) + '\')">📷 Conversa' + (it.prints ? ' (' + it.prints + ')' : '') + '</button>' +
+    '<button class="cam" onclick="prAbrir(\'' + esc(it.id) + '\')">📷 Print da conversa' + (it.prints ? ' (' + it.prints + ')' : '') + '</button>' +
     (it.feito ? '' : '<button class="bx" onclick="bxAbrir(\'' + esc(it.id) + '\')">✅ Dar baixa · foto da etiqueta</button>') +
     '<button class="' + (souEu ? '' : 'vou') + '" onclick="vou(\'' + esc(it.id) + '\',' + (souEu ? 'false' : 'true') + ')">' + (souEu ? 'Desistir' : '🙋 Vou nessa') + '</button></div>';
 }
