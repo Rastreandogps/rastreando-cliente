@@ -54,6 +54,9 @@ main{flex:1;min-height:0;position:relative}
 .pino .selo.rel{right:-6px;bottom:-4px;background:#1d4ed8}
 .rot.ag{background:#1d4ed8}
 .acts .ag{background:#dbeafe;color:#1e3a8a}
+.ovl{position:fixed;inset:0;z-index:9000;background:rgba(15,23,42,.6);display:none;align-items:center;justify-content:center;padding:18px}
+.ovl.on{display:flex}.ovl .cx{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:360px;display:grid;gap:10px;max-height:90%;overflow:auto}
+.ovl label{display:flex;gap:8px;align-items:center;font-size:.88rem;font-weight:700}.ovl label input{width:20px;height:20px;accent-color:#047857}
 #ag{position:fixed;inset:0;z-index:9000;background:rgba(15,23,42,.6);display:none;align-items:center;justify-content:center;padding:18px}
 #ag.on{display:flex}
 #ag .cx{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:340px;display:grid;gap:10px}
@@ -139,6 +142,10 @@ main{flex:1;min-height:0;position:relative}
   <input type="datetime-local" id="ag-q">
   <button class="bt" id="ag-ok">Salvar horário</button>
   <button class="rbt" id="ag-tirar">Tirar o horário</button><button class="rbt" id="ag-x">Cancelar</button></div></div>
+<div id="bm" class="ovl"><div class="cx"><b id="bm-tit">Dar baixa</b><div class="sub">Baixa do administrador, sem foto. Marque o que foi retirado e quem retirou.</div>
+  <div id="bm-ap" style="display:grid;gap:6px"></div>
+  <div class="sub" style="font-weight:800">Quem retirou?</div><div id="bm-tec" class="chips"></div>
+  <button class="bt" id="bm-ok">Confirmar a baixa</button><button class="rbt" id="bm-x">Cancelar</button></div></div>
 <input type="file" id="bx-arq" accept="image/*" capture="environment" hidden>
 <div id="toast"></div>
 
@@ -147,7 +154,7 @@ main{flex:1;min-height:0;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-10-v17-imei';
+const VERSAO = '2026-12-10-v18-baixa-admin';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const ICV = 'https://gps.rastreandogpsbr.com.br/icv/';
 const LINK_PAG = 'https://app.rastreandogpsbr.com.br/regularizar.html'; // v10 (dono): vai só o link, sem texto
@@ -270,7 +277,7 @@ function acoes(it, m) {
     (t.length >= 10 ? '<a class="zap" target="_blank" rel="noopener" onclick="contato(\'' + esc(it.id) + '\')" href="https://wa.me/55' + t + '">WhatsApp</a><a class="pag" target="_blank" rel="noopener" onclick="contato(\'' + esc(it.id) + '\',\'link\')" href="https://wa.me/55' + t + '?text=' + encodeURIComponent(LINK_PAG) + '">💳 Link de pagamento</a>' : '') +
     '<button class="cam" onclick="prAbrir(\'' + esc(it.id) + '\')">📷 Print da conversa' + (it.prints ? ' (' + it.prints + ')' : '') + '</button>' +
     '<button class="ag" onclick="agAbrir(\'' + esc(it.id) + '\')">📅 ' + (it.agenda ? 'Mudar horário' : 'Cliente marcou horário') + '</button>' +
-    (it.feito ? '' : '<button class="bx" onclick="bxAbrir(\'' + esc(it.id) + '\')">✅ Dar baixa · foto da etiqueta</button>') +
+    (it.feito ? '' : D.admin ? '<button class="bx" onclick="bmAbrir(\'' + esc(it.id) + '\')">✅ Dar baixa (sem foto)</button>' : '<button class="bx" onclick="bxAbrir(\'' + esc(it.id) + '\')">✅ Dar baixa · foto da etiqueta</button>') +
     '<button class="' + (souEu ? '' : 'vou') + '" onclick="vou(\'' + esc(it.id) + '\',' + (souEu ? 'false' : 'true') + ')">' + (souEu ? 'Desistir' : '🙋 Vou nessa') + '</button></div>';
 }
 function corpo(it, m, pop) {
@@ -472,14 +479,33 @@ $('bx-arq').onchange = async (ev) => {
     buscando = false; await buscar(true);
   } catch (e) { alert('Não deu baixa:\n\n' + e.message); }
 };
+/* v18 (dono): o admin dá baixa sem foto — escolhe os aparelhos e quem retirou */
+let bmId = null, bmTec = '';
+window.bmAbrir = (id) => { const it = D && D.itens.find((i) => i.id === id); if (!it) return; bmId = id; bmTec = (it.indo && it.indo.tecnico) || '';
+  const ap = (it.veics || []).filter((v) => !v.retirado && /^\d{15}$/.test(v.imei || '')).map((v) => ({ imei: v.imei, t: v.nome + ' · ' + v.imei })).concat((it.imeisFora || []).filter((i) => /^\d{15}$/.test(i) && !(it.baixas || []).some((b) => i.slice(-4) === b.fim)).map((i) => ({ imei: i, t: i + ' (fora da plataforma)' })));
+  $('bm-tit').textContent = '✅ ' + it.nome;
+  $('bm-ap').innerHTML = ap.length ? ap.map((a) => '<label><input type="checkbox" value="' + esc(a.imei) + '" checked>' + esc(a.t) + '</label>').join('') : '<div class="sub">Esse cliente não tem IMEI na ordem: a baixa vale para o cliente inteiro.</div>';
+  bmPintar(); $('bm').classList.add('on'); };
+function bmPintar() { $('bm-tec').innerHTML = TECNICOS.map((t) => '<button class="chip' + (bmTec === t ? ' on' : '') + '" data-t="' + t + '">' + t + (t === 'Mateus' ? ' (sem valor)' : ' · R$ 40') + '</button>').join(''); }
+$('bm-tec').addEventListener('click', (ev) => { const b = ev.target.closest('[data-t]'); if (b) { bmTec = b.dataset.t; bmPintar(); } });
+$('bm-x').onclick = () => $('bm').classList.remove('on');
+$('bm-ok').onclick = async () => {
+  if (!bmTec) { toast('Escolha quem retirou.'); return; }
+  const cx = Array.from($('bm-ap').querySelectorAll('input')), imeis = cx.filter((c) => c.checked).map((c) => c.value);
+  if (cx.length && !imeis.length) { toast('Marque pelo menos um aparelho.'); return; }
+  const b = $('bm-ok'); b.disabled = true;
+  try { const r = await srv({ acao: 'ret_baixa_adm', id: bmId, imeis: imeis, tecnico: bmTec }); $('bm').classList.remove('on'); toast('Baixa feita · ' + r.n + ' aparelho' + (r.n === 1 ? '' : 's') + (r.valor ? ' · ' + brl(r.valor) + ' para ' + bmTec : '') + (r.faltam ? ' · faltam ' + r.faltam : '')); buscando = false; await buscar(true); }
+  catch (e) { toast(e.message); }
+  b.disabled = false;
+};
 let R = null;
 async function recBuscar() {
   if (!R) $('rec').innerHTML = '<div class="vazio">Carregando…</div>';
   try { R = await srv({ acao: 'ret_receber' }); recPintar(); } catch (e) { $('rec').innerHTML = '<div class="vazio">⚠️ ' + esc(e.message) + '</div>'; }
 }
 function recLinha(b, adm) {
-  return '<div class="card"><div class="rl"><div style="min-width:0"><div class="nm">' + esc(b.cliente) + '</div><div class="sub">' + esc(b.veiculo || 'Aparelho') + ' · IMEI …' + esc(b.fim) + ' · ' + quando(b.em) + (b.conferido ? '' : ' · ⚠️ não conferido') + '</div></div><div class="v' + (b.pago ? ' pg' : '') + '">' + brl(b.valor) + (b.pago ? '<br><small>pago ' + quando(b.pagoEm) + '</small>' : '') + '</div></div>' +
-    '<div class="acts"><button class="rbt" data-foto="' + esc(b.id) + '">📷 Ver etiqueta</button>' + (adm && !b.pago ? '<button class="rbt" data-desf="' + esc(b.id) + '" style="color:#b91c1c">Desfazer baixa</button>' : '') + '</div></div>';
+  return '<div class="card"><div class="rl"><div style="min-width:0"><div class="nm">' + esc(b.cliente) + '</div><div class="sub">' + esc(b.veiculo || 'Aparelho') + ' · IMEI …' + esc(b.fim) + ' · ' + quando(b.em) + (b.manual ? ' · ✍️ baixa manual' : b.conferido ? '' : ' · ⚠️ não conferido') + '</div></div><div class="v' + (b.pago ? ' pg' : '') + '">' + brl(b.valor) + (b.pago ? '<br><small>pago ' + quando(b.pagoEm) + '</small>' : '') + '</div></div>' +
+    '<div class="acts">(b.manual ? '' : '<button class="rbt" data-foto="' + esc(b.id) + '">📷 Ver etiqueta</button>') + (adm && !b.pago ? '<button class="rbt" data-desf="' + esc(b.id) + '" style="color:#b91c1c">Desfazer baixa</button>' : '') + '</div></div>';
 }
 function recPintar() {
   const grupos = {}; R.itens.forEach((b) => { (grupos[b.por] = grupos[b.por] || []).push(b); });
