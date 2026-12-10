@@ -50,6 +50,14 @@ main{flex:1;min-height:0;position:relative}
 .rtot{background:#065f46;color:#fff;border-radius:14px;padding:16px;text-align:center}.rtot b{display:block;font-size:2rem}.rtot small{opacity:.85}
 .rl{display:flex;gap:10px;align-items:center}.rl .v{margin-left:auto;font-weight:800;white-space:nowrap}.rl .pg{color:#64748b;font-weight:700}
 .rbt{border:0;border-radius:8px;padding:7px 10px;font-size:.78rem;font-weight:800;background:#e2e8f0;color:#334155}
+.agl{font-size:.82rem;font-weight:800;color:#1e3a8a;background:#dbeafe;border-radius:8px;padding:5px 9px;margin-top:6px;display:inline-block}
+.pino .selo.rel{right:-6px;bottom:-4px;background:#1d4ed8}
+.rot.ag{background:#1d4ed8}
+.acts .ag{background:#dbeafe;color:#1e3a8a}
+#ag{position:fixed;inset:0;z-index:9000;background:rgba(15,23,42,.6);display:none;align-items:center;justify-content:center;padding:18px}
+#ag.on{display:flex}
+#ag .cx{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:340px;display:grid;gap:10px}
+#ag input{width:100%;padding:12px;border:2px solid #e2e8f0;border-radius:10px;font-size:1rem}
 .ctt{font-size:.78rem;font-weight:700;color:#166534;background:#f0fdf4;border-radius:8px;padding:4px 8px;margin-top:6px;line-height:1.5}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .acts a,.acts button{flex:1 1 auto;text-align:center;text-decoration:none;border:0;border-radius:9px;padding:9px 8px;font-size:.82rem;font-weight:800;background:#eef2ff;color:#1e3a8a}
@@ -107,7 +115,7 @@ main{flex:1;min-height:0;position:relative}
   <header><div><b>Retiradas</b><small id="hd-sub">…</small></div><span class="sp"></span><button data-inst class="inst">⬇️ Instalar</button><button id="hd-atualizar">↻ Atualizar</button><button id="hd-sair">Sair</button></header>
   <nav><button data-t="mapa" class="on">🗺️ Mapa</button><button data-t="lista">📋 Lista</button><button data-t="rec">💰 Receber</button><button data-t="adm" id="nav-adm" hidden>⚙️ Admin</button></nav>
   <main>
-    <div class="tela on" id="t-mapa"><div id="mapa"></div><div class="leg">🟢 online · 🔵 andando · ⚫ sem conexão · 🟠 endereço da OS · ⭕ roxo = técnico · <span style="color:#dc2626">━</span> indo · ✉️ mensagem hoje · 📷 falta print</div></div>
+    <div class="tela on" id="t-mapa"><div id="mapa"></div><div class="leg">🟢 online · 🔵 andando · ⚫ sem conexão · 🟠 endereço da OS · ⭕ roxo = técnico · <span style="color:#dc2626">━</span> indo · ✉️ mensagem hoje · 📷 falta print · 🕔 horário marcado</div></div>
     <div class="tela" id="t-lista"><div class="lista" id="lista"></div></div>
     <div class="tela" id="t-rec"><div class="lista" id="rec"></div></div>
     <div class="tela" id="t-adm">
@@ -126,6 +134,10 @@ main{flex:1;min-height:0;position:relative}
   <div class="prpe"><button class="bt" id="pr-add">📷 Adicionar print da conversa</button><input type="file" id="pr-arq" accept="image/*" multiple hidden></div>
 </div></div>
 <div id="prver"><div class="img"><img id="prver-img" alt=""></div><div class="bar"><span id="prver-inf"></span><button class="x" id="prver-exc" hidden>Excluir</button><button id="prver-fechar">Voltar</button></div></div>
+<div id="ag"><div class="cx"><b id="ag-tit">Horário combinado</b><div class="sub">Dia e hora que o cliente marcou. Aparece no mapa para todos.</div>
+  <input type="datetime-local" id="ag-q">
+  <button class="bt" id="ag-ok">Salvar horário</button>
+  <button class="rbt" id="ag-tirar">Tirar o horário</button><button class="rbt" id="ag-x">Cancelar</button></div></div>
 <input type="file" id="bx-arq" accept="image/*" capture="environment" hidden>
 <div id="toast"></div>
 
@@ -134,7 +146,7 @@ main{flex:1;min-height:0;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-10-v13';
+const VERSAO = '2026-12-10-v14-horario';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const ICV = 'https://gps.rastreandogpsbr.com.br/icv/';
 const LINK_PAG = 'https://app.rastreandogpsbr.com.br/regularizar.html'; // v10 (dono): vai só o link, sem texto
@@ -251,6 +263,7 @@ function acoes(it, m) {
     (m.tipo !== 'sem' ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + m.lat + ',' + m.lng + '">🧭 Rota</a>' : '') +
     (t.length >= 10 ? '<a class="zap" target="_blank" rel="noopener" onclick="contato(\'' + esc(it.id) + '\')" href="https://wa.me/55' + t + '">WhatsApp</a><a class="pag" target="_blank" rel="noopener" onclick="contato(\'' + esc(it.id) + '\',\'link\')" href="https://wa.me/55' + t + '?text=' + encodeURIComponent(LINK_PAG) + '">💳 Link de pagamento</a>' : '') +
     '<button class="cam" onclick="prAbrir(\'' + esc(it.id) + '\')">📷 Print da conversa' + (it.prints ? ' (' + it.prints + ')' : '') + '</button>' +
+    '<button class="ag" onclick="agAbrir(\'' + esc(it.id) + '\')">📅 ' + (it.agenda ? 'Mudar horário' : 'Cliente marcou horário') + '</button>' +
     (it.feito ? '' : '<button class="bx" onclick="bxAbrir(\'' + esc(it.id) + '\')">✅ Dar baixa · foto da etiqueta</button>') +
     '<button class="' + (souEu ? '' : 'vou') + '" onclick="vou(\'' + esc(it.id) + '\',' + (souEu ? 'false' : 'true') + ')">' + (souEu ? 'Desistir' : '🙋 Vou nessa') + '</button></div>';
 }
@@ -260,7 +273,7 @@ function corpo(it, m, pop) {
     '<span class="st ' + s.c + '">' + s.t + '</span>' + (it.encerrado ? ' <span class="st off">encerrado</span>' : '') +
     ((it.veics || []).length > 1 ? '<div class="sub">🚘 ' + it.veics.length + ' veículos: ' + it.veics.map((v) => esc(v.nome) + ' ' + (v.pos ? (v.online ? (v.pos.vel >= 5 ? '🔵' : '🟢') : '⚫') : '⚪')).join(' · ') + '</div>' : '') +
     (it.endereco ? '<div class="sub">📍 ' + esc(it.endereco) + '</div>' : '') +
-    (it.indo ? '<div><span class="indo">🙋 ' + esc(it.indo.tecnico) + ' está indo' + rotaTxt(it) + '</span></div>' : '') + baixaTxt(it) + contatoTxt(it) + (it.printPend ? '<div><span class="ppend">📷 Falta o print da conversa</span></div>' : '') + acoes(it, m) + '</div>';
+    (it.indo ? '<div><span class="indo">🙋 ' + esc(it.indo.tecnico) + ' está indo' + rotaTxt(it) + '</span></div>' : '') + agTxt(it) + baixaTxt(it) + contatoTxt(it) + (it.printPend ? '<div><span class="ppend">📷 Falta o print da conversa</span></div>' : '') + acoes(it, m) + '</div>';
 }
 /* v9 (dono): quem tocou no botão WhatsApp e que horas. Todos veem o último toque; o admin vê o histórico. */
 function contatoTxt(it) {
@@ -305,7 +318,7 @@ function pino(it, m) {
   const s = status(m), girar = m.tipo === 'veic' && m.vel >= 5 ? m.curso : 0;
   const rot = primeiro(it.nome) + ' · ' + (m.tipo === 'veic' ? (m.online ? (m.vel >= 5 ? m.vel + ' km/h' : 'parado ' + quando(m.quando)) : '⚫ ' + quando(m.quando)) : 'sem sinal');
   return L.divIcon({ className: '', iconSize: [46, 46], iconAnchor: [23, 23], popupAnchor: [0, -24],
-    html: '<div class="pino ' + s.c + (it.indo ? ' indo' : '') + '"><div class="rot">' + esc(rot) + '</div><i class="pt"></i>' + (it.carta ? '<i class="selo carta">✉️</i>' : '') + (it.printPend ? '<i class="selo cam">📷</i>' : '') + '<img src="' + iconeUrl(m.icone, m.cor) + '" style="transform:rotate(' + girar + 'deg)" alt=""></div>' });
+    html: '<div class="pino ' + s.c + (it.indo ? ' indo' : '') + '"><div class="rot' + (it.agenda ? ' ag' : '') + '">' + (it.agenda ? '📅 ' + esc(agQuando(it.agenda.quando)) + ' · ' : '') + esc(rot) + '</div>' + (it.agenda ? '<i class="selo rel">🕔</i>' : '') + '<i class="pt"></i>' + (it.carta ? '<i class="selo carta">✉️</i>' : '') + (it.printPend ? '<i class="selo cam">📷</i>' : '') + '<img src="' + iconeUrl(m.icone, m.cor) + '" style="transform:rotate(' + girar + 'deg)" alt=""></div>' });
 }
 function desenharMapa() {
   if (!mapa || !D) return;
@@ -374,7 +387,7 @@ function minhaMoto() { const eu = D.admin ? 'Mateus' : D.tecnico; return (D.moto
 function desenharLista() {
   const mm = minhaMoto();
   const arr = D.itens.filter((it) => !it.feito || D.admin).map((it) => { const m = melhor(it); return { it, m, km: mm && m.tipo !== 'sem' ? dist([mm.lat, mm.lng], [m.lat, m.lng]) : null }; })
-    .sort((a, b) => (a.km == null ? 1e9 : a.km) - (b.km == null ? 1e9 : b.km));
+    .sort((a, b) => (a.it.agenda ? 0 : 1) - (b.it.agenda ? 0 : 1) || (a.it.agenda && b.it.agenda ? a.it.agenda.quando - b.it.agenda.quando : 0) || (a.km == null ? 1e9 : a.km) - (b.km == null ? 1e9 : b.km)); // v14: quem tem horário marcado vem primeiro
   $('lista').innerHTML = arr.length ? arr.map((x) => '<div class="card' + (x.it.encerrado ? ' enc' : '') + '">' + corpo(x.it, x.m) + (x.km != null ? '<div class="sub" style="margin-top:6px">📏 ' + x.km.toFixed(1).replace('.', ',') + ' km da sua moto (linha reta)</div>' : '') + '</div>').join('')
     : '<div class="vazio">' + (D.admin ? 'Nenhuma retirada na Caixa de Bagulho.' : 'Nenhuma retirada liberada para você agora.') + '</div>';
 }
@@ -425,6 +438,19 @@ $('prver-exc').onclick = async () => {
   try { await srv({ acao: 'ret_prints', op: 'excluir', id: prId, pid: prVendo.id }); toast('Print excluído.'); $('prver').classList.remove('on'); prVendo = null; const it = D && D.itens.find((i) => i.id === prId); if (it && it.prints) { it.prints--; desenharLista(); } window.prAbrir(prId); }
   catch (e) { toast(e.message); }
 };
+/* ---------- v14 (dono): horário que o cliente marcou — aparece no mapa e no card para todos ---------- */
+function agQuando(ms) { const d = new Date(ms), h = new Date(), am = new Date(Date.now() + 86400e3), p = (n) => String(n).padStart(2, '0'), hr = p(d.getHours()) + ':' + p(d.getMinutes());
+  return d.toDateString() === h.toDateString() ? 'hoje ' + hr : d.toDateString() === am.toDateString() ? 'amanhã ' + hr : p(d.getDate()) + '/' + p(d.getMonth() + 1) + ' ' + hr; }
+function agTxt(it) { return it.agenda ? '<div><span class="agl">📅 Marcado para ' + esc(agQuando(it.agenda.quando)) + (it.agenda.por ? ' · por ' + esc(it.agenda.por) : '') + '</span></div>' : ''; }
+let agId = null;
+window.agAbrir = (id) => { const it = D && D.itens.find((i) => i.id === id); if (!it) return; agId = id;
+  const d = new Date(it.agenda ? it.agenda.quando : Date.now() + 3600e3); if (!it.agenda) d.setMinutes(0, 0, 0); const p = (n) => String(n).padStart(2, '0');
+  $('ag-q').value = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+  $('ag-tit').textContent = '📅 ' + it.nome; $('ag-tirar').style.display = it.agenda ? '' : 'none'; $('ag').classList.add('on'); };
+async function agSalvar(q) { try { await srv({ acao: 'ret_agendar', id: agId, quando: q }); $('ag').classList.remove('on'); toast(q ? 'Horário salvo.' : 'Horário tirado.'); buscando = false; await buscar(true); } catch (e) { toast(e.message); } }
+$('ag-ok').onclick = () => { const v = $('ag-q').value, q = v ? new Date(v).getTime() : 0; if (!q) { toast('Escolha o dia e a hora.'); return; } agSalvar(q); };
+$('ag-tirar').onclick = () => agSalvar(0);
+$('ag-x').onclick = () => $('ag').classList.remove('on');
 /* ---------- v12 (dono): baixa pela foto da etiqueta (R$ 40 por equipamento) e aba A receber ---------- */
 const brl = (n) => 'R$ ' + Number(n || 0).toFixed(2).replace('.', ',');
 function baixaTxt(it) { return (it.baixas || []).length ? '<div class="bxl">' + it.baixas.map((b) => '✅ ' + esc(b.nome || 'Aparelho') + ' (IMEI …' + esc(b.fim) + ') retirado por ' + esc(b.por) + ' · ' + quando(b.em)).join('<br>') + (it.feito ? '<br>🏁 Retirada completa' : '') + '</div>' : ''; }
