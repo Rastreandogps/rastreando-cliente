@@ -58,6 +58,7 @@ main{flex:1;min-height:0;position:relative}
 #ag.on{display:flex}
 #ag .cx{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:340px;display:grid;gap:10px}
 #ag input{width:100%;padding:12px;border:2px solid #e2e8f0;border-radius:10px;font-size:1rem}
+.atr{display:inline-block;font-size:.72rem;font-weight:800;color:#fff;background:#b91c1c;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:middle;white-space:nowrap}
 .ctt{font-size:.78rem;font-weight:700;color:#166534;background:#f0fdf4;border-radius:8px;padding:4px 8px;margin-top:6px;line-height:1.5}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .acts a,.acts button{flex:1 1 auto;text-align:center;text-decoration:none;border:0;border-radius:9px;padding:9px 8px;font-size:.82rem;font-weight:800;background:#eef2ff;color:#1e3a8a}
@@ -146,7 +147,7 @@ main{flex:1;min-height:0;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-10-v14-horario';
+const VERSAO = '2026-12-10-v15-dias-atraso';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const ICV = 'https://gps.rastreandogpsbr.com.br/icv/';
 const LINK_PAG = 'https://app.rastreandogpsbr.com.br/regularizar.html'; // v10 (dono): vai só o link, sem texto
@@ -255,6 +256,7 @@ function iconeUrl(tipo, cor) {
   if (/^#[0-9a-f]{6}$/i.test(cor || '')) { const c = hexRgb(cor); let d = 1e9; l.forEach((x) => { const y = hexRgb(IC_NOMES[x]); const e = (y[0]-c[0])**2 + (y[1]-c[1])**2 + (y[2]-c[2])**2; if (e < d) { d = e; n = x; } }); }
   return ICV + tipo + '-' + n + '.webp';
 }
+const atrTxt = (it) => it.atraso > 0 ? '<span class="atr">' + it.atraso + (it.atraso === 1 ? ' dia' : ' dias') + ' de atraso</span>' : ''; // v15 (dono)
 const primeiro = (n) => String(n || '').trim().split(/\s+/)[0] || '?';
 const tel = (t) => String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
 function acoes(it, m) {
@@ -269,7 +271,7 @@ function acoes(it, m) {
 }
 function corpo(it, m, pop) {
   const s = status(m);
-  return '<div class="' + (pop ? 'pop' : '') + '"><div class="c1"><img src="' + iconeUrl(m.icone, m.cor) + '" alt=""><div><div class="nm">' + esc(it.nome) + '</div><div class="sub">' + esc(pop && m.nome && (it.veics || []).length > 1 ? m.nome : (it.veiculo || (m.nome || ''))) + '</div></div></div>' +
+  return '<div class="' + (pop ? 'pop' : '') + '"><div class="c1"><img src="' + iconeUrl(m.icone, m.cor) + '" alt=""><div><div class="nm">' + esc(it.nome) + atrTxt(it) + '</div><div class="sub">' + esc(pop && m.nome && (it.veics || []).length > 1 ? m.nome : (it.veiculo || (m.nome || ''))) + '</div></div></div>' +
     '<span class="st ' + s.c + '">' + s.t + '</span>' + (it.encerrado ? ' <span class="st off">encerrado</span>' : '') +
     ((it.veics || []).length > 1 ? '<div class="sub">🚘 ' + it.veics.length + ' veículos: ' + it.veics.map((v) => esc(v.nome) + ' ' + (v.pos ? (v.online ? (v.pos.vel >= 5 ? '🔵' : '🟢') : '⚫') : '⚪')).join(' · ') + '</div>' : '') +
     (it.endereco ? '<div class="sub">📍 ' + esc(it.endereco) + '</div>' : '') +
@@ -497,7 +499,7 @@ function desenharAdm() {
   const bts = (pre, cls) => TECNICOS.map((t) => '<button class="chip ' + cls + '" data-a="' + pre + '" data-t="' + t + '">' + t + '</button>').join(' ') + ' <button class="chip ' + cls + '" data-a="' + pre + '" data-t="*">Todos</button>';
   $('adm-lib').innerHTML = bts('lib', ''); $('adm-tir').innerHTML = bts('tir', 'tira');
   $('adm-lista').innerHTML = D.itens.map((it) => { const m = melhor(it), s = status(m), todos = it.tecnicos.includes('*');
-    return '<div class="card' + (it.encerrado ? ' enc' : '') + '"><div class="adm-it"><input type="checkbox" data-id="' + esc(it.id) + '"' + (sel.has(it.id) ? ' checked' : '') + '><div style="flex:1;min-width:0"><div class="c1"><img src="' + iconeUrl(m.icone, m.cor) + '" alt=""><div><div class="nm">' + esc(it.nome) + '</div><div class="sub">' + esc(it.veiculo) + '</div></div></div>' +
+    return '<div class="card' + (it.encerrado ? ' enc' : '') + '"><div class="adm-it"><input type="checkbox" data-id="' + esc(it.id) + '"' + (sel.has(it.id) ? ' checked' : '') + '><div style="flex:1;min-width:0"><div class="c1"><img src="' + iconeUrl(m.icone, m.cor) + '" alt=""><div><div class="nm">' + esc(it.nome) + atrTxt(it) + '</div><div class="sub">' + esc(it.veiculo) + '</div></div></div>' +
       '<span class="st ' + s.c + '">' + s.t + '</span>' + (it.encerrado ? ' <span class="st off">encerrado</span>' : '') + (it.indo ? ' <span class="indo">🙋 ' + esc(it.indo.tecnico) + '</span>' : '') + baixaTxt(it) +
       '<div class="chips">' + TECNICOS.map((t) => '<button class="chip' + (todos || it.tecnicos.includes(t) ? ' on' : '') + '" data-um="' + esc(it.id) + '" data-t="' + t + '">' + t + '</button>').join('') + '<button class="chip' + (todos ? ' on' : '') + '" data-um="' + esc(it.id) + '" data-t="*">Todos</button></div></div></div></div>'; }).join('') || '<div class="vazio">Nenhuma retirada na Caixa de Bagulho.</div>';
 }
