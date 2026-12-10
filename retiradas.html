@@ -45,6 +45,11 @@ main{flex:1;min-height:0;position:relative}
 .pino .selo.carta{left:-4px;top:-4px}.pino .selo.cam{left:-4px;bottom:-4px;background:#fef3c7}
 .ppend{font-size:.78rem;font-weight:800;color:#92400e;background:#fef3c7;border-radius:8px;padding:4px 8px;margin-top:6px;display:inline-block}
 .acts .pag{background:#e0f2fe;color:#075985}
+.bxl{font-size:.78rem;font-weight:800;color:#065f46;background:#d1fae5;border-radius:8px;padding:4px 8px;margin-top:6px;line-height:1.5}
+.acts .bx{background:#047857;color:#fff;flex-basis:100%}
+.rtot{background:#065f46;color:#fff;border-radius:14px;padding:16px;text-align:center}.rtot b{display:block;font-size:2rem}.rtot small{opacity:.85}
+.rl{display:flex;gap:10px;align-items:center}.rl .v{margin-left:auto;font-weight:800;white-space:nowrap}.rl .pg{color:#64748b;font-weight:700}
+.rbt{border:0;border-radius:8px;padding:7px 10px;font-size:.78rem;font-weight:800;background:#e2e8f0;color:#334155}
 .ctt{font-size:.78rem;font-weight:700;color:#166534;background:#f0fdf4;border-radius:8px;padding:4px 8px;margin-top:6px;line-height:1.5}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .acts a,.acts button{flex:1 1 auto;text-align:center;text-decoration:none;border:0;border-radius:9px;padding:9px 8px;font-size:.82rem;font-weight:800;background:#eef2ff;color:#1e3a8a}
@@ -100,10 +105,11 @@ main{flex:1;min-height:0;position:relative}
 
 <div id="app">
   <header><div><b>Retiradas</b><small id="hd-sub">…</small></div><span class="sp"></span><button data-inst class="inst">⬇️ Instalar</button><button id="hd-atualizar">↻ Atualizar</button><button id="hd-sair">Sair</button></header>
-  <nav><button data-t="mapa" class="on">🗺️ Mapa</button><button data-t="lista">📋 Lista</button><button data-t="adm" id="nav-adm" hidden>⚙️ Administração</button></nav>
+  <nav><button data-t="mapa" class="on">🗺️ Mapa</button><button data-t="lista">📋 Lista</button><button data-t="rec">💰 Receber</button><button data-t="adm" id="nav-adm" hidden>⚙️ Admin</button></nav>
   <main>
     <div class="tela on" id="t-mapa"><div id="mapa"></div><div class="leg">🟢 online · 🔵 andando · ⚫ sem conexão · 🟠 endereço da OS · ⭕ roxo = técnico · <span style="color:#dc2626">━</span> indo · ✉️ mensagem hoje · 📷 falta print</div></div>
     <div class="tela" id="t-lista"><div class="lista" id="lista"></div></div>
+    <div class="tela" id="t-rec"><div class="lista" id="rec"></div></div>
     <div class="tela" id="t-adm">
       <div class="adm-top">
         <div class="l"><button class="chip" id="adm-todas">Marcar todas</button><button class="chip" id="adm-nenhuma">Desmarcar</button><span id="adm-n" style="color:#64748b;font-weight:700"></span></div>
@@ -120,6 +126,7 @@ main{flex:1;min-height:0;position:relative}
   <div class="prpe"><button class="bt" id="pr-add">📷 Adicionar print da conversa</button><input type="file" id="pr-arq" accept="image/*" multiple hidden></div>
 </div></div>
 <div id="prver"><div class="img"><img id="prver-img" alt=""></div><div class="bar"><span id="prver-inf"></span><button class="x" id="prver-exc" hidden>Excluir</button><button id="prver-fechar">Voltar</button></div></div>
+<input type="file" id="bx-arq" accept="image/*" capture="environment" hidden>
 <div id="toast"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -127,7 +134,7 @@ main{flex:1;min-height:0;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-10-v11-todos-veiculos';
+const VERSAO = '2026-12-10-v12-baixa-receber';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const ICV = 'https://gps.rastreandogpsbr.com.br/icv/';
 const LINK_PAG = 'https://app.rastreandogpsbr.com.br/regularizar.html'; // v10 (dono): vai só o link, sem texto
@@ -196,7 +203,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && au
 $('hd-atualizar').onclick = () => buscar(true);
 document.querySelectorAll('nav button').forEach((b) => { b.onclick = () => {
   document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === b));
-  ['mapa', 'lista', 'adm'].forEach((t) => $('t-' + t).classList.toggle('on', t === b.dataset.t));
+  ['mapa', 'lista', 'rec', 'adm'].forEach((t) => $('t-' + t).classList.toggle('on', t === b.dataset.t));
+  if (b.dataset.t === 'rec') recBuscar();
   if (b.dataset.t === 'mapa' && mapa) setTimeout(() => mapa.invalidateSize(), 60);
 }; });
 
@@ -215,9 +223,9 @@ async function buscar(avisar) {
 /* posição que vale para o item: veículo com posição mais recente; senão o endereço da OS */
 const mDe = (v) => ({ tipo: 'veic', lat: v.pos.lat, lng: v.pos.lng, online: v.online, vel: v.pos.vel || 0, quando: v.pos.quando, curso: v.pos.curso || 0, icone: v.icone, cor: v.cor, nome: v.nome });
 /* v11 (dono): cliente com vários veículos = um pino para cada veículo que tem posição */
-function pontos(it) { const vs = (it.veics || []).filter((v) => v.pos).sort((a, b) => (b.pos.quando || 0) - (a.pos.quando || 0)); if (vs.length > 1) return vs.map(mDe); const m = melhor(it); return m.tipo === 'sem' ? [] : [m]; }
+function pontos(it) { if (it.feito) return []; const vs = (it.veics || []).filter((v) => v.pos && !v.retirado).sort((a, b) => (b.pos.quando || 0) - (a.pos.quando || 0)); if (vs.length > 1) return vs.map(mDe); const m = melhor(it); return m.tipo === 'sem' ? [] : [m]; }
 function melhor(it) {
-  const vs = (it.veics || []).filter((v) => v.pos).sort((a, b) => (b.pos.quando || 0) - (a.pos.quando || 0));
+  const vs = (it.veics || []).filter((v) => v.pos && !v.retirado).sort((a, b) => (b.pos.quando || 0) - (a.pos.quando || 0));
   if (vs.length) return mDe(vs[0]);
   if (it.end) return { tipo: 'end', lat: it.end.lat, lng: it.end.lng, aprox: it.end.aprox, icone: (it.veics[0] && it.veics[0].icone) || it.tipo, cor: '' };
   return { tipo: 'sem', icone: (it.veics[0] && it.veics[0].icone) || it.tipo, cor: '' };
@@ -243,6 +251,7 @@ function acoes(it, m) {
     (m.tipo !== 'sem' ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + m.lat + ',' + m.lng + '">🧭 Rota</a>' : '') +
     (t.length >= 10 ? '<a class="zap" target="_blank" rel="noopener" onclick="contato(\'' + esc(it.id) + '\')" href="https://wa.me/55' + t + '">WhatsApp</a><a class="pag" target="_blank" rel="noopener" onclick="contato(\'' + esc(it.id) + '\',\'link\')" href="https://wa.me/55' + t + '?text=' + encodeURIComponent(LINK_PAG) + '">💳 Link de pagamento</a>' : '') +
     '<button class="cam" onclick="prAbrir(\'' + esc(it.id) + '\')">📷 Conversa' + (it.prints ? ' (' + it.prints + ')' : '') + '</button>' +
+    (it.feito ? '' : '<button class="bx" onclick="bxAbrir(\'' + esc(it.id) + '\')">✅ Dar baixa · foto da etiqueta</button>') +
     '<button class="' + (souEu ? '' : 'vou') + '" onclick="vou(\'' + esc(it.id) + '\',' + (souEu ? 'false' : 'true') + ')">' + (souEu ? 'Desistir' : '🙋 Vou nessa') + '</button></div>';
 }
 function corpo(it, m, pop) {
@@ -251,7 +260,7 @@ function corpo(it, m, pop) {
     '<span class="st ' + s.c + '">' + s.t + '</span>' + (it.encerrado ? ' <span class="st off">encerrado</span>' : '') +
     ((it.veics || []).length > 1 ? '<div class="sub">🚘 ' + it.veics.length + ' veículos: ' + it.veics.map((v) => esc(v.nome) + ' ' + (v.pos ? (v.online ? (v.pos.vel >= 5 ? '🔵' : '🟢') : '⚫') : '⚪')).join(' · ') + '</div>' : '') +
     (it.endereco ? '<div class="sub">📍 ' + esc(it.endereco) + '</div>' : '') +
-    (it.indo ? '<div><span class="indo">🙋 ' + esc(it.indo.tecnico) + ' está indo' + rotaTxt(it) + '</span></div>' : '') + contatoTxt(it) + (it.printPend ? '<div><span class="ppend">📷 Falta o print da conversa</span></div>' : '') + acoes(it, m) + '</div>';
+    (it.indo ? '<div><span class="indo">🙋 ' + esc(it.indo.tecnico) + ' está indo' + rotaTxt(it) + '</span></div>' : '') + baixaTxt(it) + contatoTxt(it) + (it.printPend ? '<div><span class="ppend">📷 Falta o print da conversa</span></div>' : '') + acoes(it, m) + '</div>';
 }
 /* v9 (dono): quem tocou no botão WhatsApp e que horas. Todos veem o último toque; o admin vê o histórico. */
 function contatoTxt(it) {
@@ -364,7 +373,7 @@ function dist(a, b) { const R = 6371, r = Math.PI / 180, dl = (b[0]-a[0])*r, dn 
 function minhaMoto() { const eu = D.admin ? 'Mateus' : D.tecnico; return (D.motos || []).find((m) => m.tecnico === eu) || null; }
 function desenharLista() {
   const mm = minhaMoto();
-  const arr = D.itens.map((it) => { const m = melhor(it); return { it, m, km: mm && m.tipo !== 'sem' ? dist([mm.lat, mm.lng], [m.lat, m.lng]) : null }; })
+  const arr = D.itens.filter((it) => !it.feito || D.admin).map((it) => { const m = melhor(it); return { it, m, km: mm && m.tipo !== 'sem' ? dist([mm.lat, mm.lng], [m.lat, m.lng]) : null }; })
     .sort((a, b) => (a.km == null ? 1e9 : a.km) - (b.km == null ? 1e9 : b.km));
   $('lista').innerHTML = arr.length ? arr.map((x) => '<div class="card' + (x.it.encerrado ? ' enc' : '') + '">' + corpo(x.it, x.m) + (x.km != null ? '<div class="sub" style="margin-top:6px">📏 ' + x.km.toFixed(1).replace('.', ',') + ' km da sua moto (linha reta)</div>' : '') + '</div>').join('')
     : '<div class="vazio">' + (D.admin ? 'Nenhuma retirada na Caixa de Bagulho.' : 'Nenhuma retirada liberada para você agora.') + '</div>';
@@ -416,6 +425,45 @@ $('prver-exc').onclick = async () => {
   try { await srv({ acao: 'ret_prints', op: 'excluir', id: prId, pid: prVendo.id }); toast('Print excluído.'); $('prver').classList.remove('on'); prVendo = null; const it = D && D.itens.find((i) => i.id === prId); if (it && it.prints) { it.prints--; desenharLista(); } window.prAbrir(prId); }
   catch (e) { toast(e.message); }
 };
+/* ---------- v12 (dono): baixa pela foto da etiqueta (R$ 40 por equipamento) e aba A receber ---------- */
+const brl = (n) => 'R$ ' + Number(n || 0).toFixed(2).replace('.', ',');
+function baixaTxt(it) { return (it.baixas || []).length ? '<div class="bxl">' + it.baixas.map((b) => '✅ ' + esc(b.nome || 'Aparelho') + ' (IMEI …' + esc(b.fim) + ') retirado por ' + esc(b.por) + ' · ' + quando(b.em)).join('<br>') + (it.feito ? '<br>🏁 Retirada completa' : '') + '</div>' : ''; }
+let bxId = null;
+window.bxAbrir = (id) => { bxId = id; $('bx-arq').click(); };
+$('bx-arq').onchange = async (ev) => {
+  const arq = (ev.target.files || [])[0], id = bxId; ev.target.value = ''; if (!arq || !id) return;
+  toast('Lendo a etiqueta… aguarde');
+  try {
+    const r = await srv({ acao: 'ret_baixa', id: id, img: await reduzir(arq, 1800, .85), thumb: await reduzir(arq, 360, .7) });
+    alert('✅ Baixa feita!\n\n' + (r.veiculo || 'Aparelho') + ' · IMEI final ' + r.imeiFim + '\n' + brl(r.valor) + ' entraram no seu a receber.' + (r.faltam ? '\n\nFaltam ' + r.faltam + ' aparelho(s) desse cliente.' : '') + (r.conferido ? '' : '\n\n(IMEI não conferido: o Mateus vai olhar.)'));
+    buscando = false; await buscar(true);
+  } catch (e) { alert('Não deu baixa:\n\n' + e.message); }
+};
+let R = null;
+async function recBuscar() {
+  if (!R) $('rec').innerHTML = '<div class="vazio">Carregando…</div>';
+  try { R = await srv({ acao: 'ret_receber' }); recPintar(); } catch (e) { $('rec').innerHTML = '<div class="vazio">⚠️ ' + esc(e.message) + '</div>'; }
+}
+function recLinha(b, adm) {
+  return '<div class="card"><div class="rl"><div style="min-width:0"><div class="nm">' + esc(b.cliente) + '</div><div class="sub">' + esc(b.veiculo || 'Aparelho') + ' · IMEI …' + esc(b.fim) + ' · ' + quando(b.em) + (b.conferido ? '' : ' · ⚠️ não conferido') + '</div></div><div class="v' + (b.pago ? ' pg' : '') + '">' + brl(b.valor) + (b.pago ? '<br><small>pago ' + quando(b.pagoEm) + '</small>' : '') + '</div></div>' +
+    '<div class="acts"><button class="rbt" data-foto="' + esc(b.id) + '">📷 Ver etiqueta</button>' + (adm && !b.pago ? '<button class="rbt" data-desf="' + esc(b.id) + '" style="color:#b91c1c">Desfazer baixa</button>' : '') + '</div></div>';
+}
+function recPintar() {
+  const grupos = {}; R.itens.forEach((b) => { (grupos[b.por] = grupos[b.por] || []).push(b); });
+  const nomes = Object.keys(grupos).sort();
+  if (!nomes.length) { $('rec').innerHTML = '<div class="rtot"><small>A receber</small><b>' + brl(0) + '</b><small>' + brl(R.valor) + ' por equipamento retirado</small></div><div class="vazio">Nenhuma baixa ainda.<br>Na retirada, toque em "✅ Dar baixa" e fotografe a etiqueta do rastreador.</div>'; return; }
+  $('rec').innerHTML = nomes.map((n) => { const l = grupos[n], ab = l.filter((b) => !b.pago), tot = ab.reduce((s, b) => s + b.valor, 0);
+    return '<div class="rtot"><small>' + (R.admin ? esc(n) + ' · a receber' : 'A receber') + '</small><b>' + brl(tot) + '</b><small>' + ab.length + ' equipamento' + (ab.length === 1 ? '' : 's') + ' · ' + brl(R.valor) + ' cada</small>' +
+      (R.admin && ab.length ? '<div style="margin-top:10px"><button class="rbt" data-pagar="' + esc(n) + '" data-tot="' + tot + '">Marcar ' + brl(tot) + ' como pago</button></div>' : '') + '</div>' + l.map((b) => recLinha(b, R.admin)).join(''); }).join('');
+}
+$('t-rec').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('button'); if (!b) return;
+  try {
+    if (b.dataset.pagar) { if (!confirm('Marcar ' + brl(b.dataset.tot) + ' do ' + b.dataset.pagar + ' como PAGO?\n\nIsso só registra aqui; o pagamento você faz por fora.')) return; await srv({ acao: 'ret_pagar', tecnico: b.dataset.pagar }); toast('Marcado como pago.'); await recBuscar(); }
+    else if (b.dataset.desf) { if (!confirm('Desfazer esta baixa? O valor sai do a receber do técnico.')) return; await srv({ acao: 'ret_baixa_desfazer', bid: b.dataset.desf }); toast('Baixa desfeita.'); await recBuscar(); buscando = false; buscar(); }
+    else if (b.dataset.foto) { $('prver-img').src = ''; $('prver-inf').textContent = 'Etiqueta'; $('prver-exc').hidden = true; prVendo = null; $('prver').classList.add('on'); const r = await srv({ acao: 'ret_baixa_foto', bid: b.dataset.foto }); $('prver-img').src = r.img; }
+  } catch (e) { toast(e.message); }
+});
 /* ---------- administração ---------- */
 function desenharAdm() {
   const ids = new Set(D.itens.map((i) => i.id)); sel.forEach((i) => { if (!ids.has(i)) sel.delete(i); });
@@ -424,7 +472,7 @@ function desenharAdm() {
   $('adm-lib').innerHTML = bts('lib', ''); $('adm-tir').innerHTML = bts('tir', 'tira');
   $('adm-lista').innerHTML = D.itens.map((it) => { const m = melhor(it), s = status(m), todos = it.tecnicos.includes('*');
     return '<div class="card' + (it.encerrado ? ' enc' : '') + '"><div class="adm-it"><input type="checkbox" data-id="' + esc(it.id) + '"' + (sel.has(it.id) ? ' checked' : '') + '><div style="flex:1;min-width:0"><div class="c1"><img src="' + iconeUrl(m.icone, m.cor) + '" alt=""><div><div class="nm">' + esc(it.nome) + '</div><div class="sub">' + esc(it.veiculo) + '</div></div></div>' +
-      '<span class="st ' + s.c + '">' + s.t + '</span>' + (it.encerrado ? ' <span class="st off">encerrado</span>' : '') + (it.indo ? ' <span class="indo">🙋 ' + esc(it.indo.tecnico) + '</span>' : '') +
+      '<span class="st ' + s.c + '">' + s.t + '</span>' + (it.encerrado ? ' <span class="st off">encerrado</span>' : '') + (it.indo ? ' <span class="indo">🙋 ' + esc(it.indo.tecnico) + '</span>' : '') + baixaTxt(it) +
       '<div class="chips">' + TECNICOS.map((t) => '<button class="chip' + (todos || it.tecnicos.includes(t) ? ' on' : '') + '" data-um="' + esc(it.id) + '" data-t="' + t + '">' + t + '</button>').join('') + '<button class="chip' + (todos ? ' on' : '') + '" data-um="' + esc(it.id) + '" data-t="*">Todos</button></div></div></div></div>'; }).join('') || '<div class="vazio">Nenhuma retirada na Caixa de Bagulho.</div>';
 }
 async function distribuir(ids, tec, on) { try { await srv({ acao: 'ret_dist', ids: ids, tecnico: tec, on: on }); toast((on ? 'Liberado para ' : 'Tirado de ') + (tec === '*' ? 'todos' : tec) + ' · ' + ids.length); buscando = false; await buscar(true); } catch (e) { toast(e.message); } }
