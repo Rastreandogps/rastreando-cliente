@@ -147,7 +147,7 @@ main{flex:1;min-height:0;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-10-v16-pagou';
+const VERSAO = '2026-12-10-v17-imei';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const ICV = 'https://gps.rastreandogpsbr.com.br/icv/';
 const LINK_PAG = 'https://app.rastreandogpsbr.com.br/regularizar.html'; // v10 (dono): vai só o link, sem texto
@@ -257,6 +257,10 @@ function iconeUrl(tipo, cor) {
   return ICV + tipo + '-' + n + '.webp';
 }
 const atrTxt = (it) => it.pagou ? '<span class="atr" style="background:#047857">✅ pagou · sai da caixa</span>' : it.atraso > 0 ? '<span class="atr">' + it.atraso + (it.atraso === 1 ? ' dia' : ' dias') + ' de atraso</span>' : ''; // v15 (dono)
+function imeiTxt(it) { // v17 (dono): IMEI do(s) aparelho(s)
+  const vs = (it.veics || []).filter((v) => v.imei), l = vs.map((v) => (vs.length > 1 || (it.imeisFora || []).length ? esc(v.nome) + ' ' : '') + '<b style="user-select:all">' + esc(v.imei) + '</b>').concat((it.imeisFora || []).map((i) => '<b style="user-select:all">' + esc(i) + '</b> (fora da plataforma)'));
+  return l.length ? '<div class="sub">📟 IMEI: ' + l.join(' · ') + '</div>' : '<div class="sub">📟 IMEI: não está na ordem</div>';
+}
 const primeiro = (n) => String(n || '').trim().split(/\s+/)[0] || '?';
 const tel = (t) => String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
 function acoes(it, m) {
@@ -274,6 +278,7 @@ function corpo(it, m, pop) {
   return '<div class="' + (pop ? 'pop' : '') + '"><div class="c1"><img src="' + iconeUrl(m.icone, m.cor) + '" alt=""><div><div class="nm">' + esc(it.nome) + atrTxt(it) + '</div><div class="sub">' + esc(pop && m.nome && (it.veics || []).length > 1 ? m.nome : (it.veiculo || (m.nome || ''))) + '</div></div></div>' +
     '<span class="st ' + s.c + '">' + s.t + '</span>' + (it.encerrado ? ' <span class="st off">encerrado</span>' : '') +
     ((it.veics || []).length > 1 ? '<div class="sub">🚘 ' + it.veics.length + ' veículos: ' + it.veics.map((v) => esc(v.nome) + ' ' + (v.pos ? (v.online ? (v.pos.vel >= 5 ? '🔵' : '🟢') : '⚫') : '⚪')).join(' · ') + '</div>' : '') +
+    imeiTxt(it) +
     (it.endereco ? '<div class="sub">📍 ' + esc(it.endereco) + '</div>' : '') +
     (it.indo ? '<div><span class="indo">🙋 ' + esc(it.indo.tecnico) + ' está indo' + rotaTxt(it) + '</span></div>' : '') + agTxt(it) + baixaTxt(it) + contatoTxt(it) + (it.printPend ? '<div><span class="ppend">📷 Falta o print da conversa</span></div>' : '') + acoes(it, m) + '</div>';
 }
