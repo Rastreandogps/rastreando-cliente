@@ -505,7 +505,7 @@ async function recBuscar() {
 }
 function recLinha(b, adm) {
   return '<div class="card"><div class="rl"><div style="min-width:0"><div class="nm">' + esc(b.cliente) + '</div><div class="sub">' + esc(b.veiculo || 'Aparelho') + ' · IMEI …' + esc(b.fim) + ' · ' + quando(b.em) + (b.manual ? ' · ✍️ baixa manual' : b.conferido ? '' : ' · ⚠️ não conferido') + '</div></div><div class="v' + (b.pago ? ' pg' : '') + '">' + brl(b.valor) + (b.pago ? '<br><small>pago ' + quando(b.pagoEm) + '</small>' : '') + '</div></div>' +
-    '<div class="acts">(b.manual ? '' : '<button class="rbt" data-foto="' + esc(b.id) + '">📷 Ver etiqueta</button>') + (adm && !b.pago ? '<button class="rbt" data-desf="' + esc(b.id) + '" style="color:#b91c1c">Desfazer baixa</button>' : '') + '</div></div>';
+    '<div class="acts">' + (b.manual ? '' : '<button class="rbt" data-foto="' + esc(b.id) + '">📷 Ver etiqueta</button>') + (adm && !b.pago ? '<button class="rbt" data-desf="' + esc(b.id) + '" style="color:#b91c1c">Desfazer baixa</button>' : '') + '</div></div>';
 }
 function recPintar() {
   const grupos = {}; R.itens.forEach((b) => { (grupos[b.por] = grupos[b.por] || []).push(b); });
