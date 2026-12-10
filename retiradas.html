@@ -97,7 +97,7 @@ main{flex:1;min-height:0;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-10-v5';
+const VERSAO = '2026-12-10-v6';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const ICV = 'https://gps.rastreandogpsbr.com.br/icv/';
 const TECNICOS = ['Eberson', 'Jonas', 'Glauber', 'Mateus'];
@@ -226,7 +226,6 @@ function gmCarregar() {
   return new Promise((ok, falha) => {
     if (window.google && google.maps && google.maps.Map) return ok();
     const t = setTimeout(() => falha(new Error('demorou')), 15000);
-    window.gm_authFailure = () => { clearTimeout(t); falha(new Error('chave')); };
     window.__gmRetPronto = async () => { try { if (google.maps.importLibrary) await google.maps.importLibrary('maps'); } catch (e) {} clearTimeout(t); ok(); };
     gmScript('https://maps.googleapis.com/maps/api/js?key=' + GM_CHAVE + '&v=weekly&loading=async&language=pt-BR&region=BR&callback=__gmRetPronto').catch((e) => { clearTimeout(t); falha(e); });
   }).then(() => (L.gridLayer && L.gridLayer.googleMutant) ? null : gmScript('https://cdn.jsdelivr.net/npm/leaflet.gridlayer.googlemutant@0.16.0/dist/Leaflet.GoogleMutant.js').catch(() => gmScript('https://unpkg.com/leaflet.gridlayer.googlemutant@0.16.0/dist/Leaflet.GoogleMutant.js')));
@@ -238,8 +237,12 @@ function iniciarMapa() {
   setTimeout(() => mapa.invalidateSize(), 300);
   try { new ResizeObserver(() => { try { mapa.invalidateSize(); } catch (e) {} }).observe($('mapa')); } catch (e) {} // v3: qualquer mudança de tamanho recalcula o mapa
   /* 10/12/2026 (dono, v2): Google Maps (mesma chave e mesmo jeito do APP Técnico); se o Google não entrar, fica o mapa gratuito */
-  gmCarregar().then(() => { const g = L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 20 }); g.addTo(mapa); g.bringToBack(); [200, 1000, 2500].forEach((ms) => setTimeout(() => { try { mapa.invalidateSize(); } catch (e) {} }, ms)); // v3: no celular o Google ficava cinza até recalcular o tamanho
-      setTimeout(() => { try { mapa.removeLayer(osm); } catch (e) {} }, 3000); })
+  /* v6: se o Google recusar a chave neste endereço, volta para o mapa gratuito (antes ficava tudo cinza) */
+  let gLayer = null, gRecusou = false;
+  window.gm_authFailure = () => { gRecusou = true; try { if (gLayer) mapa.removeLayer(gLayer); } catch (e) {} try { if (!mapa.hasLayer(osm)) osm.addTo(mapa); } catch (e) {} console.warn('[mapa] Google recusou a chave; fica o mapa gratuito'); };
+  gmCarregar().then(() => { if (gRecusou) return; gLayer = L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 20 }); gLayer.addTo(mapa); gLayer.bringToBack();
+      [200, 1000, 2500].forEach((ms) => setTimeout(() => { try { mapa.invalidateSize(); } catch (e) {} }, ms));
+      setTimeout(() => { if (!gRecusou) { try { mapa.removeLayer(osm); } catch (e) {} } }, 6000); })
     .catch((e) => console.warn('[mapa] Google não entrou, fica o gratuito:', e && e.message));
 }
 function pino(it, m) {
