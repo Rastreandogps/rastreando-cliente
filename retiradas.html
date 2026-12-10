@@ -27,7 +27,9 @@ header{background:#b91c1c;color:#fff;padding:10px 14px;display:flex;align-items:
 header b{font-size:1.05rem}header small{opacity:.85;font-size:.78rem;display:block}
 header .sp{flex:1}header button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;padding:7px 10px;font-size:.8rem;font-weight:700}
 nav{display:flex;background:#fff;border-bottom:1px solid #e2e8f0}
-nav button{flex:1;padding:11px 4px;border:0;background:none;font-weight:700;color:#64748b;border-bottom:3px solid transparent;font-size:.9rem}
+nav button{flex:1;padding:11px 2px;border:0;background:none;font-weight:700;color:#64748b;border-bottom:3px solid transparent;font-size:.82rem;white-space:nowrap}
+.agdia{font-weight:800;color:#1e3a8a;margin:6px 2px 0;font-size:.95rem}
+#agd-n{margin-left:4px;background:#1d4ed8;color:#fff;border-radius:999px;padding:0 6px;font-size:.7rem}#agd-n:empty{display:none}
 nav button.on{color:#b91c1c;border-bottom-color:#b91c1c}
 main{flex:1;min-height:0;position:relative}
 .tela{position:absolute;inset:0;display:none;overflow:auto}.tela.on{display:block}
@@ -117,10 +119,11 @@ main{flex:1;min-height:0;position:relative}
 
 <div id="app">
   <header><div><b>Retiradas</b><small id="hd-sub">…</small></div><span class="sp"></span><button data-inst class="inst">⬇️ Instalar</button><button id="hd-atualizar">↻ Atualizar</button><button id="hd-sair">Sair</button></header>
-  <nav><button data-t="mapa" class="on">🗺️ Mapa</button><button data-t="lista">📋 Lista</button><button data-t="rec">💰 Receber</button><button data-t="adm" id="nav-adm" hidden>⚙️ Admin</button></nav>
+  <nav><button data-t="mapa" class="on">🗺️ Mapa</button><button data-t="lista">📋 Lista</button><button data-t="agd">📅 Agenda<span id="agd-n"></span></button><button data-t="rec">💰 Receber</button><button data-t="adm" id="nav-adm" hidden>⚙️ Admin</button></nav>
   <main>
     <div class="tela on" id="t-mapa"><div id="mapa"></div><div class="leg">🟢 online · 🔵 andando · ⚫ sem conexão · 🟠 endereço da OS · ⭕ roxo = técnico · <span style="color:#dc2626">━</span> indo · ✉️ mensagem hoje · 📷 falta print · 🕔 horário marcado</div></div>
     <div class="tela" id="t-lista"><div class="lista" id="lista"></div></div>
+    <div class="tela" id="t-agd"><div class="lista" id="agd"></div></div>
     <div class="tela" id="t-rec"><div class="lista" id="rec"></div></div>
     <div class="tela" id="t-adm">
       <div class="adm-top">
@@ -154,7 +157,7 @@ main{flex:1;min-height:0;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-10-v19-moto-atras';
+const VERSAO = '2026-12-10-v20-agendados';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const ICV = 'https://gps.rastreandogpsbr.com.br/icv/';
 const LINK_PAG = 'https://app.rastreandogpsbr.com.br/regularizar.html'; // v10 (dono): vai só o link, sem texto
@@ -223,7 +226,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && au
 $('hd-atualizar').onclick = () => buscar(true);
 document.querySelectorAll('nav button').forEach((b) => { b.onclick = () => {
   document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === b));
-  ['mapa', 'lista', 'rec', 'adm'].forEach((t) => $('t-' + t).classList.toggle('on', t === b.dataset.t));
+  ['mapa', 'lista', 'agd', 'rec', 'adm'].forEach((t) => $('t-' + t).classList.toggle('on', t === b.dataset.t));
   if (b.dataset.t === 'rec') recBuscar();
   if (b.dataset.t === 'mapa' && mapa) setTimeout(() => mapa.invalidateSize(), 60);
 }; });
@@ -404,6 +407,21 @@ function desenharLista() {
     .sort((a, b) => (a.it.agenda ? 0 : 1) - (b.it.agenda ? 0 : 1) || (a.it.agenda && b.it.agenda ? a.it.agenda.quando - b.it.agenda.quando : 0) || (a.km == null ? 1e9 : a.km) - (b.km == null ? 1e9 : b.km)); // v14: quem tem horário marcado vem primeiro
   $('lista').innerHTML = arr.length ? arr.map((x) => '<div class="card' + (x.it.encerrado ? ' enc' : '') + '">' + corpo(x.it, x.m) + (x.km != null ? '<div class="sub" style="margin-top:6px">📏 ' + x.km.toFixed(1).replace('.', ',') + ' km da sua moto (linha reta)</div>' : '') + '</div>').join('')
     : '<div class="vazio">' + (D.admin ? 'Nenhuma retirada na Caixa de Bagulho.' : 'Nenhuma retirada liberada para você agora.') + '</div>';
+  desenharAgenda();
+}
+/* v20 (dono): aba só com os agendados, por dia e horário */
+function desenharAgenda() {
+  const mm = minhaMoto(), p2 = (n) => String(n).padStart(2, '0');
+  const ag = D.itens.filter((it) => it.agenda && (!it.feito || D.admin)).sort((a, b) => a.agenda.quando - b.agenda.quando);
+  $('agd-n').textContent = ag.length ? String(ag.length) : '';
+  let dia = '';
+  $('agd').innerHTML = ag.length ? ag.map((it) => {
+    const d = new Date(it.agenda.quando), h = new Date(), am = new Date(Date.now() + 86400e3);
+    const nd = d.toDateString() === h.toDateString() ? 'Hoje' : d.toDateString() === am.toDateString() ? 'Amanhã' : ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'][d.getDay()] + ', ' + p2(d.getDate()) + '/' + p2(d.getMonth() + 1);
+    const cab = nd !== dia ? '<div class="agdia">📅 ' + nd + '</div>' : ''; dia = nd;
+    const m = melhor(it), km = mm && m.tipo !== 'sem' ? dist([mm.lat, mm.lng], [m.lat, m.lng]) : null;
+    return cab + '<div class="card' + (it.encerrado ? ' enc' : '') + '">' + corpo(it, m) + (km != null ? '<div class="sub" style="margin-top:6px">📏 ' + km.toFixed(1).replace('.', ',') + ' km da sua moto (linha reta)</div>' : '') + '</div>';
+  }).join('') : '<div class="vazio">Nenhum cliente com horário marcado.<br>No card do cliente, toque em "📅 Cliente marcou horário".</div>';
 }
 /* ---------- v7 (dono): prints da conversa com o cliente — todos que veem a retirada veem; só o admin exclui ---------- */
 let prId = null, prItens = [], prVendo = null;
