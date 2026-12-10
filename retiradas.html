@@ -127,7 +127,7 @@ main{flex:1;min-height:0;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-10-v10-link-cartinha';
+const VERSAO = '2026-12-10-v11-todos-veiculos';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const ICV = 'https://gps.rastreandogpsbr.com.br/icv/';
 const LINK_PAG = 'https://app.rastreandogpsbr.com.br/regularizar.html'; // v10 (dono): vai só o link, sem texto
@@ -213,9 +213,12 @@ async function buscar(avisar) {
   finally { buscando = false; }
 }
 /* posição que vale para o item: veículo com posição mais recente; senão o endereço da OS */
+const mDe = (v) => ({ tipo: 'veic', lat: v.pos.lat, lng: v.pos.lng, online: v.online, vel: v.pos.vel || 0, quando: v.pos.quando, curso: v.pos.curso || 0, icone: v.icone, cor: v.cor, nome: v.nome });
+/* v11 (dono): cliente com vários veículos = um pino para cada veículo que tem posição */
+function pontos(it) { const vs = (it.veics || []).filter((v) => v.pos).sort((a, b) => (b.pos.quando || 0) - (a.pos.quando || 0)); if (vs.length > 1) return vs.map(mDe); const m = melhor(it); return m.tipo === 'sem' ? [] : [m]; }
 function melhor(it) {
   const vs = (it.veics || []).filter((v) => v.pos).sort((a, b) => (b.pos.quando || 0) - (a.pos.quando || 0));
-  if (vs.length) { const v = vs[0]; return { tipo: 'veic', lat: v.pos.lat, lng: v.pos.lng, online: v.online, vel: v.pos.vel || 0, quando: v.pos.quando, curso: v.pos.curso || 0, icone: v.icone, cor: v.cor, nome: v.nome }; }
+  if (vs.length) return mDe(vs[0]);
   if (it.end) return { tipo: 'end', lat: it.end.lat, lng: it.end.lng, aprox: it.end.aprox, icone: (it.veics[0] && it.veics[0].icone) || it.tipo, cor: '' };
   return { tipo: 'sem', icone: (it.veics[0] && it.veics[0].icone) || it.tipo, cor: '' };
 }
@@ -244,8 +247,9 @@ function acoes(it, m) {
 }
 function corpo(it, m, pop) {
   const s = status(m);
-  return '<div class="' + (pop ? 'pop' : '') + '"><div class="c1"><img src="' + iconeUrl(m.icone, m.cor) + '" alt=""><div><div class="nm">' + esc(it.nome) + '</div><div class="sub">' + esc(it.veiculo || (m.nome || '')) + '</div></div></div>' +
+  return '<div class="' + (pop ? 'pop' : '') + '"><div class="c1"><img src="' + iconeUrl(m.icone, m.cor) + '" alt=""><div><div class="nm">' + esc(it.nome) + '</div><div class="sub">' + esc(pop && m.nome && (it.veics || []).length > 1 ? m.nome : (it.veiculo || (m.nome || ''))) + '</div></div></div>' +
     '<span class="st ' + s.c + '">' + s.t + '</span>' + (it.encerrado ? ' <span class="st off">encerrado</span>' : '') +
+    ((it.veics || []).length > 1 ? '<div class="sub">🚘 ' + it.veics.length + ' veículos: ' + it.veics.map((v) => esc(v.nome) + ' ' + (v.pos ? (v.online ? (v.pos.vel >= 5 ? '🔵' : '🟢') : '⚫') : '⚪')).join(' · ') + '</div>' : '') +
     (it.endereco ? '<div class="sub">📍 ' + esc(it.endereco) + '</div>' : '') +
     (it.indo ? '<div><span class="indo">🙋 ' + esc(it.indo.tecnico) + ' está indo' + rotaTxt(it) + '</span></div>' : '') + contatoTxt(it) + (it.printPend ? '<div><span class="ppend">📷 Falta o print da conversa</span></div>' : '') + acoes(it, m) + '</div>';
 }
@@ -298,12 +302,14 @@ function desenharMapa() {
   if (!mapa || !D) return;
   const vistos = {}, pts = [];
   D.itens.forEach((it) => {
-    const m = melhor(it); if (m.tipo === 'sem') return;
-    vistos[it.id] = 1; pts.push([m.lat, m.lng]);
-    let mk = marc[it.id];
-    if (!mk) { mk = L.marker([m.lat, m.lng], { icon: pino(it, m) }).addTo(mapa); mk.bindPopup('', { maxWidth: 290, minWidth: 230 }); marc[it.id] = mk; }
-    else { mk.setLatLng([m.lat, m.lng]); mk.setIcon(pino(it, m)); }
-    mk.setPopupContent(corpo(it, m, true));
+    pontos(it).forEach((m, i) => {
+      const k = i ? it.id + '|' + i : it.id; // o primeiro fica com a chave da retirada (é nele que a linha de rota chega)
+      vistos[k] = 1; pts.push([m.lat, m.lng]);
+      let mk = marc[k];
+      if (!mk) { mk = L.marker([m.lat, m.lng], { icon: pino(it, m) }).addTo(mapa); mk.bindPopup('', { maxWidth: 290, minWidth: 230 }); marc[k] = mk; }
+      else { mk.setLatLng([m.lat, m.lng]); mk.setIcon(pino(it, m)); }
+      mk.setPopupContent(corpo(it, m, true));
+    });
   });
   Object.keys(marc).forEach((k) => { if (!vistos[k]) { marc[k].remove(); delete marc[k]; } });
   const vm = {};
