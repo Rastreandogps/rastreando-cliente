@@ -62,6 +62,25 @@ main{flex:1;min-height:0;position:relative}
 .rot{position:absolute;bottom:50px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;white-space:nowrap}
 .motorot{background:#7c3aed}
 .pop b{font-size:14px}.pop .sub{font-size:12px}.pop .acts a,.pop .acts button{font-size:12px;padding:7px 6px}
+.acts .cam{background:#fef3c7;color:#92400e}
+#pr{position:fixed;inset:0;z-index:9000;background:rgba(15,23,42,.6);display:none;align-items:flex-end;justify-content:center}
+#pr.on{display:flex}
+.prbox{background:#fff;width:100%;max-width:560px;max-height:92%;border-radius:18px 18px 0 0;display:flex;flex-direction:column}
+.prtop{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #e2e8f0}
+.prtop b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prtop button{border:0;background:#e2e8f0;border-radius:8px;padding:7px 11px;font-weight:800}
+.prgrade{padding:12px;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex:1}
+.prit{border:1.5px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#f8fafc;cursor:pointer}
+.prit img{width:100%;height:130px;object-fit:cover;display:block}
+.prit small{display:block;padding:4px 6px;font-size:.68rem;color:#475569;font-weight:700}
+.prpe{padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #e2e8f0}
+#prver{position:fixed;inset:0;z-index:9500;background:#000;display:none;flex-direction:column}
+#prver.on{display:flex}
+#prver .img{flex:1;min-height:0;overflow:auto;text-align:center}
+#prver img{max-width:100%;display:block;margin:0 auto}
+#prver .bar{display:flex;gap:8px;padding:10px calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) 10px;background:#0f172a;color:#fff;align-items:center;font-size:.8rem}
+#prver .bar span{flex:1}#prver .bar button{border:0;border-radius:8px;padding:9px 13px;font-weight:800;background:#334155;color:#fff}
+#prver .bar .x{background:#b91c1c}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:.88rem;font-weight:700;z-index:9999;display:none;max-width:90%}
 </style>
 </head>
@@ -78,7 +97,7 @@ main{flex:1;min-height:0;position:relative}
   <header><div><b>Retiradas</b><small id="hd-sub">…</small></div><span class="sp"></span><button data-inst class="inst">⬇️ Instalar</button><button id="hd-atualizar">↻ Atualizar</button><button id="hd-sair">Sair</button></header>
   <nav><button data-t="mapa" class="on">🗺️ Mapa</button><button data-t="lista">📋 Lista</button><button data-t="adm" id="nav-adm" hidden>⚙️ Administração</button></nav>
   <main>
-    <div class="tela on" id="t-mapa"><div id="mapa"></div><div class="leg">🟢 online · 🔵 andando · ⚫ sem conexão · 🟠 endereço da OS · ⭕ roxo = técnico</div></div>
+    <div class="tela on" id="t-mapa"><div id="mapa"></div><div class="leg">🟢 online · 🔵 andando · ⚫ sem conexão · 🟠 endereço da OS · ⭕ roxo = técnico · <span style="color:#dc2626">━</span> indo</div></div>
     <div class="tela" id="t-lista"><div class="lista" id="lista"></div></div>
     <div class="tela" id="t-adm">
       <div class="adm-top">
@@ -90,6 +109,12 @@ main{flex:1;min-height:0;position:relative}
     </div>
   </main>
 </div>
+<div id="pr"><div class="prbox">
+  <div class="prtop"><b id="pr-tit">Conversa</b><button id="pr-fechar">Fechar</button></div>
+  <div class="prgrade" id="pr-grade"></div>
+  <div class="prpe"><button class="bt" id="pr-add">📷 Adicionar print da conversa</button><input type="file" id="pr-arq" accept="image/*" multiple hidden></div>
+</div></div>
+<div id="prver"><div class="img"><img id="prver-img" alt=""></div><div class="bar"><span id="prver-inf"></span><button class="x" id="prver-exc" hidden>Excluir</button><button id="prver-fechar">Voltar</button></div></div>
 <div id="toast"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -97,7 +122,7 @@ main{flex:1;min-height:0;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-10-v6';
+const VERSAO = '2026-12-10-v7-rota-prints';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const ICV = 'https://gps.rastreandogpsbr.com.br/icv/';
 const TECNICOS = ['Eberson', 'Jonas', 'Glauber', 'Mateus'];
@@ -208,6 +233,7 @@ function acoes(it, m) {
   return '<div class="acts">' +
     (m.tipo !== 'sem' ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + m.lat + ',' + m.lng + '">🧭 Rota</a>' : '') +
     (t.length >= 10 ? '<a class="zap" target="_blank" rel="noopener" href="https://wa.me/55' + t + '">WhatsApp</a><a href="tel:+55' + t + '">📞 Ligar</a>' : '') +
+    '<button class="cam" onclick="prAbrir(\'' + esc(it.id) + '\')">📷 Conversa' + (it.prints ? ' (' + it.prints + ')' : '') + '</button>' +
     '<button class="' + (souEu ? '' : 'vou') + '" onclick="vou(\'' + esc(it.id) + '\',' + (souEu ? 'false' : 'true') + ')">' + (souEu ? 'Desistir' : '🙋 Vou nessa') + '</button></div>';
 }
 function corpo(it, m, pop) {
@@ -215,7 +241,7 @@ function corpo(it, m, pop) {
   return '<div class="' + (pop ? 'pop' : '') + '"><div class="c1"><img src="' + iconeUrl(m.icone, m.cor) + '" alt=""><div><div class="nm">' + esc(it.nome) + '</div><div class="sub">' + esc(it.veiculo || (m.nome || '')) + '</div></div></div>' +
     '<span class="st ' + s.c + '">' + s.t + '</span>' + (it.encerrado ? ' <span class="st off">encerrado</span>' : '') +
     (it.endereco ? '<div class="sub">📍 ' + esc(it.endereco) + '</div>' : '') +
-    (it.indo ? '<div><span class="indo">🙋 ' + esc(it.indo.tecnico) + ' está indo</span></div>' : '') + acoes(it, m) + '</div>';
+    (it.indo ? '<div><span class="indo">🙋 ' + esc(it.indo.tecnico) + ' está indo' + rotaTxt(it) + '</span></div>' : '') + acoes(it, m) + '</div>';
 }
 window.vou = async (id, on) => { try { await srv({ acao: 'ret_indo', id: id, on: on }); toast(on ? 'Marcado: você está indo.' : 'Desmarcado.'); buscando = false; await buscar(true); } catch (e) { toast(e.message); } };
 
@@ -270,7 +296,43 @@ function desenharMapa() {
     if (!marcMotos[mo.tecnico]) marcMotos[mo.tecnico] = L.marker([mo.lat, mo.lng], { icon: ic, zIndexOffset: 800 }).addTo(mapa); else { marcMotos[mo.tecnico].setLatLng([mo.lat, mo.lng]); marcMotos[mo.tecnico].setIcon(ic); }
   });
   Object.keys(marcMotos).forEach((k) => { if (!vm[k]) { marcMotos[k].remove(); delete marcMotos[k]; } });
+  desenharRotas();
   if (!enquadrou && pts.length) { enquadrou = true; mapa.fitBounds(pts, { padding: [40, 40], maxZoom: 14 }); }
+}
+/* ---------- v7 (dono): linha de rota de quem está indo — todo mundo que vê a retirada vê a linha ---------- */
+const rotas = {}, rotaCache = {}, rotaInfo = {};
+const r3 = (n) => Number(n).toFixed(3);
+function rotaTxt(it) { const i = rotaInfo[it.id]; return i ? ' · ' + (i.km).toFixed(1).replace('.', ',') + ' km' + (i.min ? ' · ~' + i.min + ' min' : '') : ''; }
+async function rotaBuscar(a, b) { // caminho pelas ruas (serviço gratuito); se falhar, fica a linha reta
+  const k = r3(a[0]) + ',' + r3(a[1]) + '>' + r3(b[0]) + ',' + r3(b[1]);
+  if (rotaCache[k]) return rotaCache[k];
+  rotaCache[k] = null; // pedindo (ou falhou há pouco): não pede de novo
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch('https://router.project-osrm.org/route/v1/driving/' + a[1] + ',' + a[0] + ';' + b[1] + ',' + b[0] + '?overview=full&geometries=geojson', { signal: ctl.signal });
+    const j = await r.json(), ro = j && j.routes && j.routes[0];
+    if (!ro || !ro.geometry) throw new Error('sem rota');
+    rotaCache[k] = { pts: ro.geometry.coordinates.map((c) => [c[1], c[0]]), km: ro.distance / 1000, min: Math.max(1, Math.round(ro.duration / 60)) };
+  } catch (e) { rotaCache[k] = null; setTimeout(() => { if (rotaCache[k] === null) delete rotaCache[k]; }, 60000); return null; }
+  finally { clearTimeout(t); }
+  return rotaCache[k];
+}
+function rotaPor(id, pts, reta) {
+  const est = { color: '#dc2626', weight: 5, opacity: .9, dashArray: reta ? '8 10' : null, interactive: false };
+  if (!rotas[id]) rotas[id] = { borda: L.polyline(pts, { color: '#fff', weight: 9, opacity: .85, interactive: false }).addTo(mapa), linha: L.polyline(pts, est).addTo(mapa) };
+  else { rotas[id].borda.setLatLngs(pts); rotas[id].linha.setLatLngs(pts); rotas[id].linha.setStyle(est); }
+}
+function desenharRotas() {
+  const vistos = {};
+  D.itens.forEach((it) => {
+    const m = melhor(it); if (!it.indo || !it.indo.de || m.tipo === 'sem') { delete rotaInfo[it.id]; return; }
+    const a = [it.indo.de.lat, it.indo.de.lng], b = [m.lat, m.lng]; vistos[it.id] = 1;
+    const k = r3(a[0]) + ',' + r3(a[1]) + '>' + r3(b[0]) + ',' + r3(b[1]), c = rotaCache[k];
+    if (c) { rotaPor(it.id, [a].concat(c.pts, [b]), false); rotas[it.id].real = true; rotaInfo[it.id] = { km: c.km, min: c.min }; return; }
+    if (!rotas[it.id] || !rotas[it.id].real) { rotaPor(it.id, [a, b], true); rotaInfo[it.id] = { km: dist(a, b), min: 0 }; } // já tem caminho pelas ruas: mantém até chegar o novo
+    if (c === undefined) rotaBuscar(a, b).then((ro) => { if (ro && D) { desenharRotas(); desenharLista(); const mk = marc[it.id]; if (mk) mk.setPopupContent(corpo(it, melhor(it), true)); } });
+  });
+  Object.keys(rotas).forEach((id) => { if (!vistos[id]) { rotas[id].borda.remove(); rotas[id].linha.remove(); delete rotas[id]; } });
 }
 window.addEventListener('resize', () => { if (mapa) mapa.invalidateSize(); });
 window.addEventListener('orientationchange', () => { if (mapa) setTimeout(() => mapa.invalidateSize(), 300); });
@@ -284,6 +346,53 @@ function desenharLista() {
   $('lista').innerHTML = arr.length ? arr.map((x) => '<div class="card' + (x.it.encerrado ? ' enc' : '') + '">' + corpo(x.it, x.m) + (x.km != null ? '<div class="sub" style="margin-top:6px">📏 ' + x.km.toFixed(1).replace('.', ',') + ' km da sua moto (linha reta)</div>' : '') + '</div>').join('')
     : '<div class="vazio">' + (D.admin ? 'Nenhuma retirada na Caixa de Bagulho.' : 'Nenhuma retirada liberada para você agora.') + '</div>';
 }
+/* ---------- v7 (dono): prints da conversa com o cliente — todos que veem a retirada veem; só o admin exclui ---------- */
+let prId = null, prItens = [], prVendo = null;
+function reduzir(arq, lado, q) { // devolve JPEG (data:) com o maior lado limitado
+  return new Promise((ok, falha) => {
+    const u = URL.createObjectURL(arq), im = new Image();
+    im.onload = () => { const e = Math.min(1, lado / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * e)); c.height = Math.max(1, Math.round(im.height * e));
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', q)); };
+    im.onerror = () => { URL.revokeObjectURL(u); falha(new Error('Não consegui abrir essa imagem.')); };
+    im.src = u;
+  });
+}
+function prPintar(carregando) {
+  $('pr-grade').innerHTML = carregando ? '<div class="vazio" style="grid-column:1/-1">Carregando…</div>' : (prItens.length ? prItens.map((p) => '<div class="prit" data-p="' + esc(p.id) + '">' + (p.thumb ? '<img src="' + p.thumb + '" alt="">' : '<div style="height:130px"></div>') + '<small>' + esc(p.por || '') + ' · ' + quando(p.em) + '</small></div>').join('')
+    : '<div class="vazio" style="grid-column:1/-1">Nenhum print ainda.<br>Tire o print da conversa no WhatsApp e adicione aqui.</div>');
+}
+window.prAbrir = async (id) => {
+  const it = D && D.itens.find((i) => i.id === id); if (!it) return;
+  prId = id; prItens = []; $('pr-tit').textContent = '📷 Conversa · ' + it.nome; $('pr').classList.add('on'); prPintar(true);
+  try { const r = await srv({ acao: 'ret_prints', op: 'listar', id: id }); if (prId !== id) return; prItens = r.itens || []; prPintar(); }
+  catch (e) { toast(e.message); prPintar(); }
+};
+$('pr-fechar').onclick = () => { $('pr').classList.remove('on'); prId = null; };
+$('pr-add').onclick = () => $('pr-arq').click();
+$('pr-arq').onchange = async (ev) => {
+  const arqs = Array.from(ev.target.files || []).slice(0, 10), id = prId, b = $('pr-add'); ev.target.value = '';
+  if (!arqs.length || !id) return;
+  b.disabled = true; let ok = 0;
+  for (let i = 0; i < arqs.length; i++) {
+    b.textContent = 'Enviando ' + (i + 1) + ' de ' + arqs.length + '…';
+    try { let img = await reduzir(arqs[i], 1800, .82); if (img.length > 3.2e6) img = await reduzir(arqs[i], 1400, .7);
+      await srv({ acao: 'ret_prints', op: 'add', id: id, img: img, thumb: await reduzir(arqs[i], 360, .7) }); ok++; }
+    catch (e) { toast(e.message); break; }
+  }
+  b.disabled = false; b.textContent = '📷 Adicionar print da conversa';
+  if (ok) { toast(ok + (ok === 1 ? ' print guardado ✅' : ' prints guardados ✅')); const it = D && D.itens.find((i) => i.id === id); if (it) { it.prints = (it.prints || 0) + ok; desenharLista(); } if (prId === id) window.prAbrir(id); }
+};
+$('pr-grade').addEventListener('click', async (ev) => {
+  const c = ev.target.closest('[data-p]'); if (!c) return; const p = prItens.find((x) => x.id === c.dataset.p); if (!p) return;
+  prVendo = p; $('prver-img').src = p.thumb || ''; $('prver-inf').textContent = (p.por || '') + ' · ' + quando(p.em); $('prver-exc').hidden = !(D && D.admin); $('prver').classList.add('on');
+  try { const r = await srv({ acao: 'ret_prints', op: 'ver', id: prId, pid: p.id }); if (prVendo === p) $('prver-img').src = r.img; } catch (e) { toast(e.message); }
+});
+$('prver-fechar').onclick = () => { $('prver').classList.remove('on'); prVendo = null; };
+$('prver-exc').onclick = async () => {
+  if (!prVendo || !confirm('Excluir este print de vez? Não dá para recuperar.')) return;
+  try { await srv({ acao: 'ret_prints', op: 'excluir', id: prId, pid: prVendo.id }); toast('Print excluído.'); $('prver').classList.remove('on'); prVendo = null; const it = D && D.itens.find((i) => i.id === prId); if (it && it.prints) { it.prints--; desenharLista(); } window.prAbrir(prId); }
+  catch (e) { toast(e.message); }
+};
 /* ---------- administração ---------- */
 function desenharAdm() {
   const ids = new Set(D.itens.map((i) => i.id)); sel.forEach((i) => { if (!ids.has(i)) sel.delete(i); });
