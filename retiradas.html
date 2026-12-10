@@ -147,7 +147,7 @@ main{flex:1;min-height:0;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-10-v15-dias-atraso';
+const VERSAO = '2026-12-10-v16-pagou';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const ICV = 'https://gps.rastreandogpsbr.com.br/icv/';
 const LINK_PAG = 'https://app.rastreandogpsbr.com.br/regularizar.html'; // v10 (dono): vai só o link, sem texto
@@ -236,7 +236,7 @@ async function buscar(avisar) {
 /* posição que vale para o item: veículo com posição mais recente; senão o endereço da OS */
 const mDe = (v) => ({ tipo: 'veic', lat: v.pos.lat, lng: v.pos.lng, online: v.online, vel: v.pos.vel || 0, quando: v.pos.quando, curso: v.pos.curso || 0, icone: v.icone, cor: v.cor, nome: v.nome });
 /* v11 (dono): cliente com vários veículos = um pino para cada veículo que tem posição */
-function pontos(it) { if (it.feito) return []; const vs = (it.veics || []).filter((v) => v.pos && !v.retirado).sort((a, b) => (b.pos.quando || 0) - (a.pos.quando || 0)); if (vs.length > 1) return vs.map(mDe); const m = melhor(it); return m.tipo === 'sem' ? [] : [m]; }
+function pontos(it) { if (it.feito || it.pagou) return []; const vs = (it.veics || []).filter((v) => v.pos && !v.retirado).sort((a, b) => (b.pos.quando || 0) - (a.pos.quando || 0)); if (vs.length > 1) return vs.map(mDe); const m = melhor(it); return m.tipo === 'sem' ? [] : [m]; }
 function melhor(it) {
   const vs = (it.veics || []).filter((v) => v.pos && !v.retirado).sort((a, b) => (b.pos.quando || 0) - (a.pos.quando || 0));
   if (vs.length) return mDe(vs[0]);
@@ -256,7 +256,7 @@ function iconeUrl(tipo, cor) {
   if (/^#[0-9a-f]{6}$/i.test(cor || '')) { const c = hexRgb(cor); let d = 1e9; l.forEach((x) => { const y = hexRgb(IC_NOMES[x]); const e = (y[0]-c[0])**2 + (y[1]-c[1])**2 + (y[2]-c[2])**2; if (e < d) { d = e; n = x; } }); }
   return ICV + tipo + '-' + n + '.webp';
 }
-const atrTxt = (it) => it.atraso > 0 ? '<span class="atr">' + it.atraso + (it.atraso === 1 ? ' dia' : ' dias') + ' de atraso</span>' : ''; // v15 (dono)
+const atrTxt = (it) => it.pagou ? '<span class="atr" style="background:#047857">✅ pagou · sai da caixa</span>' : it.atraso > 0 ? '<span class="atr">' + it.atraso + (it.atraso === 1 ? ' dia' : ' dias') + ' de atraso</span>' : ''; // v15 (dono)
 const primeiro = (n) => String(n || '').trim().split(/\s+/)[0] || '?';
 const tel = (t) => String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
 function acoes(it, m) {
