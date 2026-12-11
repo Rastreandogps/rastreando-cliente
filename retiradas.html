@@ -149,6 +149,9 @@ main{flex:1;min-height:0;position:relative}
   <div id="bm-ap" style="display:grid;gap:6px"></div>
   <div class="sub" style="font-weight:800">Quem retirou?</div><div id="bm-tec" class="chips"></div>
   <button class="bt" id="bm-ok">Confirmar a baixa</button><button class="rbt" id="bm-x">Cancelar</button></div></div>
+<div id="oc" class="ovl"><div class="cx"><b id="oc-tit">Criar OS</b><div class="sub" id="oc-sub"></div>
+  <div class="sub" style="font-weight:800">Para qual técnico?</div><div id="oc-tec" class="chips"></div>
+  <button class="bt" id="oc-ok">Mandar para a agenda dele</button><button class="rbt" id="oc-x">Cancelar</button></div></div>
 <input type="file" id="bx-arq" accept="image/*" capture="environment" hidden>
 <div id="toast"></div>
 
@@ -157,7 +160,7 @@ main{flex:1;min-height:0;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-10-v20-agendados';
+const VERSAO = '2026-12-11-v21-criar-os';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const ICV = 'https://gps.rastreandogpsbr.com.br/icv/';
 const LINK_PAG = 'https://app.rastreandogpsbr.com.br/regularizar.html'; // v10 (dono): vai só o link, sem texto
@@ -280,6 +283,7 @@ function acoes(it, m) {
     (t.length >= 10 ? '<a class="zap" target="_blank" rel="noopener" onclick="contato(\'' + esc(it.id) + '\')" href="https://wa.me/55' + t + '">WhatsApp</a><a class="pag" target="_blank" rel="noopener" onclick="contato(\'' + esc(it.id) + '\',\'link\')" href="https://wa.me/55' + t + '?text=' + encodeURIComponent(LINK_PAG) + '">💳 Link de pagamento</a>' : '') +
     '<button class="cam" onclick="prAbrir(\'' + esc(it.id) + '\')">📷 Print da conversa' + (it.prints ? ' (' + it.prints + ')' : '') + '</button>' +
     '<button class="ag" onclick="agAbrir(\'' + esc(it.id) + '\')">📅 ' + (it.agenda ? 'Mudar horário' : 'Cliente marcou horário') + '</button>' +
+    (D.admin && it.agenda && !it.feito ? '<button class="ag" style="flex-basis:100%;background:#5b21b6;color:#fff" onclick="osAbrir(\'' + esc(it.id) + '\')">📋 ' + (it.osTec ? 'Mudar a OS de técnico' : 'Criar OS para o técnico') + '</button>' : '') +
     (it.feito ? '' : D.admin ? '<button class="bx" onclick="bmAbrir(\'' + esc(it.id) + '\')">✅ Dar baixa (sem foto)</button>' : '<button class="bx" onclick="bxAbrir(\'' + esc(it.id) + '\')">✅ Dar baixa · foto da etiqueta</button>') +
     '<button class="' + (souEu ? '' : 'vou') + '" onclick="vou(\'' + esc(it.id) + '\',' + (souEu ? 'false' : 'true') + ')">' + (souEu ? 'Desistir' : '🙋 Vou nessa') + '</button></div>';
 }
@@ -290,7 +294,7 @@ function corpo(it, m, pop) {
     ((it.veics || []).length > 1 ? '<div class="sub">🚘 ' + it.veics.length + ' veículos: ' + it.veics.map((v) => esc(v.nome) + ' ' + (v.pos ? (v.online ? (v.pos.vel >= 5 ? '🔵' : '🟢') : '⚫') : '⚪')).join(' · ') + '</div>' : '') +
     imeiTxt(it) +
     (it.endereco ? '<div class="sub">📍 ' + esc(it.endereco) + '</div>' : '') +
-    (it.indo ? '<div><span class="indo">🙋 ' + esc(it.indo.tecnico) + ' está indo' + rotaTxt(it) + '</span></div>' : '') + agTxt(it) + baixaTxt(it) + contatoTxt(it) + (it.printPend ? '<div><span class="ppend">📷 Falta o print da conversa</span></div>' : '') + acoes(it, m) + '</div>';
+    (it.indo ? '<div><span class="indo">🙋 ' + esc(it.indo.tecnico) + ' está indo' + rotaTxt(it) + '</span></div>' : '') + agTxt(it) + osTxt(it) + baixaTxt(it) + contatoTxt(it) + (it.printPend ? '<div><span class="ppend">📷 Falta o print da conversa</span></div>' : '') + acoes(it, m) + '</div>';
 }
 /* v9 (dono): quem tocou no botão WhatsApp e que horas. Todos veem o último toque; o admin vê o histórico. */
 function contatoTxt(it) {
@@ -473,6 +477,7 @@ $('prver-exc').onclick = async () => {
 /* ---------- v14 (dono): horário que o cliente marcou — aparece no mapa e no card para todos ---------- */
 function agQuando(ms) { const d = new Date(ms), h = new Date(), am = new Date(Date.now() + 86400e3), p = (n) => String(n).padStart(2, '0'), hr = p(d.getHours()) + ':' + p(d.getMinutes());
   return d.toDateString() === h.toDateString() ? 'hoje ' + hr : d.toDateString() === am.toDateString() ? 'amanhã ' + hr : p(d.getDate()) + '/' + p(d.getMonth() + 1) + ' ' + hr; }
+function osTxt(it) { if (!it.osTec) return ''; const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(it.osData || ''); return '<div><span class="agl" style="background:#ede9fe;color:#5b21b6">📋 OS na agenda do ' + esc(it.osTec) + (m ? ' · ' + m[3] + '/' + m[2] : '') + '</span></div>'; }
 function agTxt(it) { return it.agenda ? '<div><span class="agl">📅 Marcado para ' + esc(agQuando(it.agenda.quando)) + (it.agenda.por ? ' · por ' + esc(it.agenda.por) : '') + '</span></div>' : ''; }
 let agId = null;
 window.agAbrir = (id) => { const it = D && D.itens.find((i) => i.id === id); if (!it) return; agId = id;
@@ -513,6 +518,20 @@ $('bm-ok').onclick = async () => {
   if (cx.length && !imeis.length) { toast('Marque pelo menos um aparelho.'); return; }
   const b = $('bm-ok'); b.disabled = true;
   try { const r = await srv({ acao: 'ret_baixa_adm', id: bmId, imeis: imeis, tecnico: bmTec }); $('bm').classList.remove('on'); toast('Baixa feita · ' + r.n + ' aparelho' + (r.n === 1 ? '' : 's') + (r.valor ? ' · ' + brl(r.valor) + ' para ' + bmTec : '') + (r.faltam ? ' · faltam ' + r.faltam : '')); buscando = false; await buscar(true); }
+  catch (e) { toast(e.message); }
+  b.disabled = false;
+};
+/* v21 (dono): os técnicos olham mais o APP Técnico → o admin manda a retirada agendada para a agenda do técnico lá */
+let ocId = null, ocTec = '';
+function ocPintar() { $('oc-tec').innerHTML = TECNICOS.map((t) => '<button class="chip' + (ocTec === t ? ' on' : '') + '" data-t="' + t + '">' + t + '</button>').join(''); }
+window.osAbrir = (id) => { const it = D && D.itens.find((i) => i.id === id); if (!it || !it.agenda) return; ocId = id; ocTec = it.osTec || (it.indo && it.indo.tecnico) || '';
+  $('oc-tit').textContent = '📋 ' + it.nome; $('oc-sub').textContent = 'Vai para a agenda do técnico no APP Técnico em ' + agQuando(it.agenda.quando) + '. Continua na Caixa de Bagulho e aqui.'; ocPintar(); $('oc').classList.add('on'); };
+$('oc-tec').addEventListener('click', (ev) => { const b = ev.target.closest('[data-t]'); if (b) { ocTec = b.dataset.t; ocPintar(); } });
+$('oc-x').onclick = () => $('oc').classList.remove('on');
+$('oc-ok').onclick = async () => {
+  if (!ocTec) { toast('Escolha o técnico.'); return; }
+  const b = $('oc-ok'); b.disabled = true;
+  try { const r = await srv({ acao: 'ret_os', id: ocId, tecnico: ocTec }); $('oc').classList.remove('on'); toast('OS na agenda do ' + r.tecnico + ' · ' + r.hora + (r.planilha ? '' : ' (a Planilha não confirmou; o app mostra mesmo assim)')); buscando = false; await buscar(true); }
   catch (e) { toast(e.message); }
   b.disabled = false;
 };
