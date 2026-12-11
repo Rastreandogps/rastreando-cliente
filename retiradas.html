@@ -160,7 +160,7 @@ main{flex:1;min-height:0;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-11-v21-criar-os';
+const VERSAO = '2026-12-11-v22-os-ao-vivo';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const ICV = 'https://gps.rastreandogpsbr.com.br/icv/';
 const LINK_PAG = 'https://app.rastreandogpsbr.com.br/regularizar.html'; // v10 (dono): vai só o link, sem texto
@@ -525,13 +525,13 @@ $('bm-ok').onclick = async () => {
 let ocId = null, ocTec = '';
 function ocPintar() { $('oc-tec').innerHTML = TECNICOS.map((t) => '<button class="chip' + (ocTec === t ? ' on' : '') + '" data-t="' + t + '">' + t + '</button>').join(''); }
 window.osAbrir = (id) => { const it = D && D.itens.find((i) => i.id === id); if (!it || !it.agenda) return; ocId = id; ocTec = it.osTec || (it.indo && it.indo.tecnico) || '';
-  $('oc-tit').textContent = '📋 ' + it.nome; $('oc-sub').textContent = 'Vai para a agenda do técnico no APP Técnico em ' + agQuando(it.agenda.quando) + '. Continua na Caixa de Bagulho e aqui.'; ocPintar(); $('oc').classList.add('on'); };
+  $('oc-tit').textContent = '📋 ' + it.nome; $('oc-sub').textContent = 'Vai para a agenda do técnico no APP Técnico em ' + agQuando(it.agenda.quando) + '. Se o veículo estiver na plataforma nova, o endereço da OS vira o link do carro ao vivo. Continua na Caixa de Bagulho e aqui.'; ocPintar(); $('oc').classList.add('on'); };
 $('oc-tec').addEventListener('click', (ev) => { const b = ev.target.closest('[data-t]'); if (b) { ocTec = b.dataset.t; ocPintar(); } });
 $('oc-x').onclick = () => $('oc').classList.remove('on');
 $('oc-ok').onclick = async () => {
   if (!ocTec) { toast('Escolha o técnico.'); return; }
   const b = $('oc-ok'); b.disabled = true;
-  try { const r = await srv({ acao: 'ret_os', id: ocId, tecnico: ocTec }); $('oc').classList.remove('on'); toast('OS na agenda do ' + r.tecnico + ' · ' + r.hora + (r.planilha ? '' : ' (a Planilha não confirmou; o app mostra mesmo assim)')); buscando = false; await buscar(true); }
+  try { const r = await srv({ acao: 'ret_os', id: ocId, tecnico: ocTec }); $('oc').classList.remove('on'); toast('OS na agenda do ' + r.tecnico + ' · ' + r.hora + (r.aoVivo ? ' · 📍 com o carro ao vivo' : ' · endereço fixo (veículo fora da plataforma nova)') + (r.planilha ? '' : ' (a Planilha não confirmou; o app mostra mesmo assim)')); buscando = false; await buscar(true); }
   catch (e) { toast(e.message); }
   b.disabled = false;
 };
