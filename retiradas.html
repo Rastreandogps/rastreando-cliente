@@ -29,7 +29,7 @@ header .sp{flex:1}header button{background:rgba(255,255,255,.18);color:#fff;bord
 nav{display:flex;background:#fff;border-bottom:1px solid #e2e8f0}
 nav button{flex:1;padding:11px 2px;border:0;background:none;font-weight:700;color:#64748b;border-bottom:3px solid transparent;font-size:.82rem;white-space:nowrap}
 .agdia{font-weight:800;color:#1e3a8a;margin:6px 2px 0;font-size:.95rem}
-#agd-n{margin-left:4px;background:#1d4ed8;color:#fff;border-radius:999px;padding:0 6px;font-size:.7rem}#agd-n:empty{display:none}
+#agd-n,#agm-n{margin-left:4px;background:#1d4ed8;color:#fff;border-radius:999px;padding:0 6px;font-size:.7rem}#agd-n:empty,#agm-n:empty{display:none}
 nav button.on{color:#b91c1c;border-bottom-color:#b91c1c}
 main{flex:1;min-height:0;position:relative}
 .tela{position:absolute;inset:0;display:none;overflow:auto}.tela.on{display:block}
@@ -119,7 +119,7 @@ main{flex:1;min-height:0;position:relative}
 
 <div id="app">
   <header><div><b>Retiradas</b><small id="hd-sub">…</small></div><span class="sp"></span><button data-inst class="inst">⬇️ Instalar</button><button id="hd-atualizar">↻ Atualizar</button><button id="hd-sair">Sair</button></header>
-  <nav><button data-t="mapa" class="on">🗺️ Mapa</button><button data-t="lista">📋 Lista</button><button data-t="agd">📅 Agenda<span id="agd-n"></span></button><button data-t="rec">💰 Receber</button><button data-t="adm" id="nav-adm" hidden>⚙️ Admin</button></nav>
+  <nav><button data-t="mapa" class="on">🗺️ Mapa</button><button data-t="mapa" data-f="ag">🗓️ Agendados<span id="agm-n"></span></button><button data-t="agd">📅 Agenda<span id="agd-n"></span></button><button data-t="rec">💰 Receber</button><button data-t="adm" id="nav-adm" hidden>⚙️ Admin</button></nav>
   <main>
     <div class="tela on" id="t-mapa"><div id="mapa"></div><div class="leg">🟢 online · 🔵 andando · ⚫ sem conexão · 🟠 endereço da OS · ⭕ roxo = técnico · <span style="color:#dc2626">━</span> indo · ✉️ mensagem hoje · 📷 falta print · 🕔 horário marcado</div></div>
     <div class="tela" id="t-lista"><div class="lista" id="lista"></div></div>
@@ -160,7 +160,7 @@ main{flex:1;min-height:0;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-11-v22-os-ao-vivo';
+const VERSAO = '2026-12-13-v23-mapa-agendados';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const ICV = 'https://gps.rastreandogpsbr.com.br/icv/';
 const LINK_PAG = 'https://app.rastreandogpsbr.com.br/regularizar.html'; // v10 (dono): vai só o link, sem texto
@@ -180,6 +180,7 @@ firebase.initializeApp({
 const auth = firebase.auth();
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+let filtroAg = false; /* v23 (dono): aba Mapa = só quem NÃO tem horário; aba Agendados = mapa só com quem tem horário */
 let D = null, mapa = null, marc = {}, marcMotos = {}, timer = null, buscando = false, sel = new Set(), enquadrou = false;
 
 function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { e.style.display = 'none'; }, 3200); }
@@ -231,6 +232,7 @@ document.querySelectorAll('nav button').forEach((b) => { b.onclick = () => {
   document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === b));
   ['mapa', 'lista', 'agd', 'rec', 'adm'].forEach((t) => $('t-' + t).classList.toggle('on', t === b.dataset.t));
   if (b.dataset.t === 'rec') recBuscar();
+  if (b.dataset.t === 'mapa') { const f = b.dataset.f === 'ag'; if (f !== filtroAg) { filtroAg = f; enquadrou = false; if (mapa) { try { mapa.closePopup(); } catch (e) {} } if (D) { desenharMapa(); const n = D.itens.filter(noMapa).length; if (!n) toast(f ? 'Nenhum cliente agendado agora.' : 'Todos os clientes já estão agendados.'); } } }
   if (b.dataset.t === 'mapa' && mapa) setTimeout(() => mapa.invalidateSize(), 60);
 }; });
 
@@ -341,10 +343,12 @@ function pino(it, m) {
   return L.divIcon({ className: '', iconSize: [46, 46], iconAnchor: [23, 23], popupAnchor: [0, -24],
     html: '<div class="pino ' + s.c + (it.indo ? ' indo' : '') + '"><div class="rot' + (it.agenda ? ' ag' : '') + '">' + (it.agenda ? '📅 ' + esc(agQuando(it.agenda.quando)) + ' · ' : '') + esc(rot) + '</div>' + (it.agenda ? '<i class="selo rel">🕔</i>' : '') + '<i class="pt"></i>' + (it.carta ? '<i class="selo carta">✉️</i>' : '') + (it.printPend ? '<i class="selo cam">📷</i>' : '') + '<img src="' + iconeUrl(m.icone, m.cor) + '" style="transform:rotate(' + girar + 'deg)" alt=""></div>' });
 }
+const noMapa = (it) => !!it.agenda === filtroAg;
 function desenharMapa() {
   if (!mapa || !D) return;
   const vistos = {}, pts = [];
-  D.itens.forEach((it) => {
+  const nAg = D.itens.filter((it) => it.agenda && (!it.feito || D.admin)).length; $('agm-n').textContent = nAg ? String(nAg) : '';
+  D.itens.filter(noMapa).forEach((it) => {
     pontos(it).forEach((m, i) => {
       const k = i ? it.id + '|' + i : it.id; // o primeiro fica com a chave da retirada (é nele que a linha de rota chega)
       vistos[k] = 1; pts.push([m.lat, m.lng]);
@@ -363,6 +367,8 @@ function desenharMapa() {
   });
   Object.keys(marcMotos).forEach((k) => { if (!vm[k]) { marcMotos[k].remove(); delete marcMotos[k]; } });
   desenharRotas();
+  const ptsC = []; D.itens.filter(noMapa).forEach((it) => pontos(it).forEach((m) => ptsC.push([m.lat, m.lng]))); // v23: enquadra nos clientes da aba (as motos não puxam o zoom)
+  if (!enquadrou && ptsC.length) { enquadrou = true; mapa.fitBounds(ptsC, { padding: [40, 40], maxZoom: 14 }); }
   if (!enquadrou && pts.length) { enquadrou = true; mapa.fitBounds(pts, { padding: [40, 40], maxZoom: 14 }); }
 }
 /* ---------- v7 (dono): linha de rota de quem está indo — todo mundo que vê a retirada vê a linha ---------- */
@@ -390,7 +396,7 @@ function rotaPor(id, pts, reta) {
 }
 function desenharRotas() {
   const vistos = {};
-  D.itens.forEach((it) => {
+  D.itens.filter(noMapa).forEach((it) => {
     const m = melhor(it); if (!it.indo || !it.indo.de || m.tipo === 'sem') { delete rotaInfo[it.id]; return; }
     const a = [it.indo.de.lat, it.indo.de.lng], b = [m.lat, m.lng]; vistos[it.id] = 1;
     const k = r3(a[0]) + ',' + r3(a[1]) + '>' + r3(b[0]) + ',' + r3(b[1]), c = rotaCache[k];
