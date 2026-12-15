@@ -172,7 +172,7 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-15-v9-rotas';
+const VERSAO = '2026-12-15-v9b-rotas';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const URL_DESB = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/rastreamentoDesbloqueio';
 const APP_TEC = 'https://rastreandogps.github.io/rastreando-scanner/app_tecnico.html';
@@ -506,9 +506,10 @@ function arrQuadro() {
   if (y < box.top + 36 || y > box.bottom - 36) arr.raf = requestAnimationFrame(arrQuadro); // continua rolando com o ponteiro parado na borda
 }
 function arrFim() {
-  if (!arr) return; const a = arr; arr = null;
-  if (!a.on) return;
-  if (a.raf) cancelAnimationFrame(a.raf); a.it.style.transform = ''; $('lista').classList.remove('arr');
+  if (!arr) return; const a = arr;
+  if (!a.on) { arr = null; return; }
+  if (a.raf) cancelAnimationFrame(a.raf); a.raf = 0; if (a.py != null) arrQuadro(); /* soltou rápido: aplica a última posição antes de terminar */ if (arr && arr.raf) cancelAnimationFrame(arr.raf);
+  arr = null; a.it.style.transform = ''; $('lista').classList.remove('arr');
   arrastando = false; arrClique = Date.now(); document.body.classList.remove('arrastando');
   sim[dia + '|' + a.tec] = Array.from($('lista').querySelectorAll('.it')).filter((x) => x.dataset.tec === a.tec).map((x) => x.dataset.os);
   desenhar();
