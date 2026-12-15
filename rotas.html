@@ -151,7 +151,7 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
   <main>
     <div id="mapa"></div>
     <button id="abrir-lista">▲ Mostrar a lista</button>
-    <button id="bt-cheio" title="Esconder as barras de cima e aumentar o mapa">⤢</button>
+    <button id="bt-cheio" title="Mapa em tela cheia (esconde as barras e a lista)">⤢</button>
     <div id="painel">
       <div id="pn-top"><b id="pn-tit">Ordens do dia</b><button class="enc" id="pn-enc">⚖️ Encaixe</button><button id="pn-fechar" title="Recolher a lista e aumentar o mapa">▼ Recolher</button></div>
       <div id="lista"></div>
@@ -179,7 +179,7 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-15-v11-rotas';
+const VERSAO = '2026-12-15-v12-rotas';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const URL_DESB = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/rastreamentoDesbloqueio';
 const APP_TEC = 'https://rastreandogps.github.io/rastreando-scanner/app_tecnico.html';
@@ -442,7 +442,7 @@ async function transCalcular(tec) {
 function desenhar() {
   const l = doDia(), vis = visiveis(l), num = numeros(l);
   const fe = l.filter(feita).length;
-  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v11';
+  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v12';
   $('d-txt').textContent = diaTxt(dia); $('d-hoje').style.display = dia === hojeSP() ? 'none' : '';
   const cont = {}; l.forEach((o) => { cont[tecDe(o)] = (cont[tecDe(o)] || 0) + 1; });
   const nomes = TECNICOS.filter((t) => cont[t]).concat(Object.keys(cont).filter((t) => t !== '-' && !TECNICOS.includes(t))).concat(cont['-'] ? ['-'] : []);
@@ -607,7 +607,8 @@ function listaAbrir(ab) {
 }
 function telaCheia(on) {
   $('app').classList.toggle('cheio', on); $('bt-cheio').textContent = on ? '⤡' : '⤢';
-  $('bt-cheio').title = on ? 'Mostrar as barras de cima' : 'Esconder as barras de cima e aumentar o mapa';
+  $('bt-cheio').title = on ? 'Mostrar as barras e a lista' : 'Mapa em tela cheia (esconde as barras e a lista)';
+  if (on) listaAbrir(false); else listaAbrir(true); /* v12: tela cheia também recolhe a lista */
   try { localStorage.setItem('rotas_cheio', on ? '1' : '0'); } catch (e) {}
   setTimeout(() => { if (mapa) mapa.invalidateSize(); }, 80);
 }
