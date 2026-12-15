@@ -31,7 +31,16 @@ header .sp{flex:1}header button{background:rgba(255,255,255,.18);color:#fff;bord
 #dias button{border:1px solid #cbd5e1;background:#f8fafc;border-radius:8px;padding:7px 12px;font-weight:800;color:#1e3a8a}
 #dias .hoje{background:#1e3a8a;color:#fff;border-color:#1e3a8a}
 #dias label{flex:1;position:relative;text-align:center;font-weight:800;font-size:.95rem;padding:7px 4px;border-radius:8px;background:#eff6ff;color:#1e3a8a}
-#dias input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+#dias label{cursor:pointer}
+#cal .cx{max-width:420px}
+.calt{display:flex;align-items:center;gap:8px;margin-bottom:8px}.calt b{flex:1;text-align:center;font-size:1.02rem;text-transform:capitalize}
+.calt button{border:1px solid #cbd5e1;background:#f8fafc;border-radius:8px;padding:8px 14px;font-weight:800;color:#1e3a8a}
+.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.calg span{text-align:center;font-size:.7rem;font-weight:800;color:#64748b;padding:2px 0}
+.calg button{position:relative;border:1px solid #e2e8f0;background:#fff;border-radius:9px;padding:9px 0 13px;font-weight:700;font-size:.9rem;color:#0f172a}
+.calg button.hj{border-color:#1e3a8a;border-width:2px}.calg button.sel{background:#1e3a8a;color:#fff;border-color:#1e3a8a}
+.calg button i{position:absolute;left:50%;bottom:2px;transform:translateX(-50%);font-style:normal;font-size:.62rem;font-weight:800;background:#fde68a;color:#92400e;border-radius:999px;padding:0 5px;line-height:1.35}
+.calg button.sel i{background:#fff;color:#1e3a8a}
 #tecs{display:flex;gap:6px;overflow-x:auto;background:#fff;padding:7px 10px;border-bottom:1px solid #e2e8f0;scrollbar-width:none}
 #tecs::-webkit-scrollbar{display:none}
 .chip{flex:none;border:2px solid #e2e8f0;background:#fff;border-radius:999px;padding:6px 12px;font-weight:800;font-size:.82rem;color:#475569;display:flex;align-items:center;gap:6px;white-space:nowrap}
@@ -117,7 +126,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 
 <div id="app">
   <header><div><b>Rotas</b><small id="hd-sub">…</small></div><span class="sp"></span><button data-inst class="inst">⬇️ Instalar</button><button id="hd-atualizar">↻</button><button id="hd-sair">Sair</button></header>
-  <div id="dias"><button id="d-ant" aria-label="Dia anterior">◀</button><label><span id="d-txt">Hoje</span><input type="date" id="d-inp" aria-label="Escolher o dia"></label><button id="d-prox" aria-label="Próximo dia">▶</button><button id="d-hoje" class="hoje">Hoje</button></div>
+  <div id="dias"><button id="d-ant" aria-label="Dia anterior">◀</button><label id="d-lab" role="button" title="Abrir o calendário">📅 <span id="d-txt">Hoje</span></label><button id="d-prox" aria-label="Próximo dia">▶</button><button id="d-hoje" class="hoje">Hoje</button></div>
   <div id="tecs"></div>
   <main>
     <div id="mapa"></div>
@@ -139,6 +148,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
   <div id="enc-res"></div>
   <div class="acts"><button class="x" id="enc-x-fechar">Fechar</button></div>
 </div></div>
+<div id="cal" class="ovl"><div class="cx"><div class="calt"><button id="cal-ant" aria-label="Mês anterior">◀</button><b id="cal-tit"></b><button id="cal-prox" aria-label="Próximo mês">▶</button></div><div class="calg" id="cal-g"></div><div class="sub" style="margin-top:8px">O número amarelo é a quantidade de OS marcadas no dia.</div><div class="acts"><button class="x" id="cal-fechar">Fechar</button></div></div></div>
 <div id="toast"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -147,7 +157,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-15-v3-rotas';
+const VERSAO = '2026-12-15-v4-rotas';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const URL_DESB = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/rastreamentoDesbloqueio';
 const APP_TEC = 'https://rastreandogps.github.io/rastreando-scanner/app_tecnico.html';
@@ -248,7 +258,9 @@ function ouvir() {
   unsub = db.collection('ordens_servico').onSnapshot((s) => { todas = s.docs.map(osDe); desenhar(); },
     (e) => { console.warn('[rotas] OS', e); $('hd-sub').textContent = '⚠️ ' + (e && e.code === 'permission-denied' ? 'Sem permissão para ler as OS. Saia e entre de novo.' : 'Não consegui ler as OS.'); });
 }
-const ordem = (a, b) => (a.hora || (a.periodo === 'manha' ? '11:59' : a.periodo === 'tarde' ? '17:59' : '99:99')).localeCompare(b.hora || (b.periodo === 'manha' ? '11:59' : b.periodo === 'tarde' ? '17:59' : '99:99')) || (a.ordemDia - b.ordemDia) || String(a.nome).localeCompare(String(b.nome));
+const horaOrd = (a, b) => (a.hora || (a.periodo === 'manha' ? '11:59' : a.periodo === 'tarde' ? '17:59' : '99:99')).localeCompare(b.hora || (b.periodo === 'manha' ? '11:59' : b.periodo === 'tarde' ? '17:59' : '99:99')) || (a.ordemDia - b.ordemDia) || String(a.nome).localeCompare(String(b.nome));
+/* v4: mesma ordem do APP Técnico — quem tem a ordem do dia (1, 2, 3…) vem primeiro, nessa ordem; o resto pelo horário */
+const ordem = (a, b) => (a.ordemDia > 0 && b.ordemDia > 0) ? (a.ordemDia - b.ordemDia || horaOrd(a, b)) : a.ordemDia > 0 ? -1 : b.ordemDia > 0 ? 1 : horaOrd(a, b);
 const doDia = () => todas.filter((o) => o.data === dia && (!o.bag || o.bag.agenda === true) && o.status !== 'cancelado').sort(ordem);
 const tecDe = (o) => o.tecnico || '-';
 const visiveis = (l) => filtro === 'todos' ? l : l.filter((o) => tecDe(o) === filtro);
@@ -384,8 +396,8 @@ async function transCalcular(tec) {
 function desenhar() {
   const l = doDia(), vis = visiveis(l), num = numeros(l);
   const fe = l.filter(feita).length;
-  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v3';
-  $('d-txt').textContent = diaTxt(dia); $('d-inp').value = dia; $('d-hoje').style.display = dia === hojeSP() ? 'none' : '';
+  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v4';
+  $('d-txt').textContent = diaTxt(dia); $('d-hoje').style.display = dia === hojeSP() ? 'none' : '';
   const cont = {}; l.forEach((o) => { cont[tecDe(o)] = (cont[tecDe(o)] || 0) + 1; });
   const nomes = TECNICOS.filter((t) => cont[t]).concat(Object.keys(cont).filter((t) => t !== '-' && !TECNICOS.includes(t))).concat(cont['-'] ? ['-'] : []);
   if (filtro !== 'todos' && !cont[filtro]) filtro = 'todos';
@@ -436,7 +448,21 @@ function mudarDia(d) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; dia = d; enqu
 $('d-ant').onclick = () => mudarDia(somaDia(dia, -1));
 $('d-prox').onclick = () => mudarDia(somaDia(dia, 1));
 $('d-hoje').onclick = () => mudarDia(hojeSP());
-$('d-inp').onchange = (e) => mudarDia(e.target.value);
+/* v4 (dono): calendário para trocar de mês, com a quantidade de OS de cada dia */
+let calMes = '';
+function calDesenhar() {
+  const [a, m] = calMes.split('-').map(Number), ini = new Date(Date.UTC(a, m - 1, 1, 12)), nd = new Date(Date.UTC(a, m, 0, 12)).getUTCDate(), hj = hojeSP(), cont = {};
+  todas.forEach((o) => { if (o.data && o.data.slice(0, 7) === calMes && (!o.bag || o.bag.agenda === true) && o.status !== 'cancelado') cont[o.data] = (cont[o.data] || 0) + 1; });
+  $('cal-tit').textContent = ini.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  let h = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((x) => '<span>' + x + '</span>').join('') + '<span></span>'.repeat(ini.getUTCDay());
+  for (let d = 1; d <= nd; d++) { const k = calMes + '-' + p2(d); h += '<button data-d="' + k + '" class="' + (k === hj ? 'hj ' : '') + (k === dia ? 'sel' : '') + '">' + d + (cont[k] ? '<i>' + cont[k] + '</i>' : '') + '</button>'; }
+  $('cal-g').innerHTML = h;
+}
+function calMudar(n) { const [a, m] = calMes.split('-').map(Number), x = new Date(Date.UTC(a, m - 1 + n, 1, 12)); calMes = x.toISOString().slice(0, 7); calDesenhar(); }
+$('d-lab').onclick = () => { calMes = dia.slice(0, 7); calDesenhar(); $('cal').classList.add('on'); };
+$('cal-ant').onclick = () => calMudar(-1); $('cal-prox').onclick = () => calMudar(1);
+$('cal-fechar').onclick = () => $('cal').classList.remove('on');
+$('cal').addEventListener('click', (ev) => { const b = ev.target.closest('[data-d]'); if (b) { $('cal').classList.remove('on'); mudarDia(b.dataset.d); } else if (ev.target === $('cal')) $('cal').classList.remove('on'); });
 $('hd-atualizar').onclick = () => { enquadrar = true; geoBuscar(doDia(), true); motosBuscar(); desenhar(); toast('Atualizado.'); };
 $('pn-fechar').onclick = () => { const f = $('painel').classList.toggle('fechado'); $('pn-fechar').textContent = f ? '▲' : '▼'; setTimeout(() => { if (mapa) mapa.invalidateSize(); }, 80); };
 
