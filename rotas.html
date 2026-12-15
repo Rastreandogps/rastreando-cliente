@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <!-- APLICATIVO DE ROTAS (15/12/2026, pedido do dono) — v1
      Só para o ADMINISTRADOR. Mapa das OS do dia (uma cor por técnico), motos ao vivo, rota de cada técnico com o tempo
-     de trânsito (Google, pelo servidor) e o ⚖️ Encaixe. SÓ LEITURA: não altera nenhuma OS. O APP Técnico não muda.
+     de trânsito (Google, pelo servidor) e o ⚖️ Encaixe. Não altera as OS, COM UMA EXCEÇÃO (v5, dono): a ordem do dia (1, 2, 3…) quando o dono arrasta e toca em Salvar esta ordem.
      Fonte: as MESMAS OS do APP Técnico (Firestore rastreando-gps › ordens_servico, tempo real).
      Servidor: remocoesAdmin (geo_os, encaixe) e rastreamentoDesbloqueio (tecPosicoes, Publicação 323). -->
 <style>
@@ -106,6 +106,13 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 .popd .acts{gap:6px;margin-top:8px}
 .popd .acts a,.popd .acts button{padding:8px 6px;font-size:.76rem;border-radius:8px;color:#1e3a8a}
 .popd .acts .zap{color:#166534}.popd .acts .enc{color:#92400e}
+.it{cursor:pointer;user-select:none;-webkit-user-select:none}
+.it .pega{flex:none;align-self:center;color:#94a3b8;font-size:1.15rem;padding:6px 2px 6px 0;cursor:grab;touch-action:none}
+.it.arr{opacity:.9;box-shadow:0 8px 22px rgba(15,23,42,.28);border-color:#1e3a8a;background:#eff6ff;position:relative;z-index:5}
+body.arrastando,body.arrastando *{cursor:grabbing!important}
+.simbar{display:flex;gap:6px;align-items:center;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:7px 8px;margin:4px 0;font-size:.78rem;font-weight:700;color:#92400e}
+.simbar span{flex:1}.simbar button{border:0;border-radius:8px;padding:8px 10px;font-weight:800;font-size:.78rem}
+.simbar .sv{background:#1e3a8a;color:#fff}.simbar .df{background:#fff;color:#475569;border:1px solid #cbd5e1}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:.88rem;font-weight:700;z-index:9999;display:none;max-width:90%}
 @media (min-width:900px){
   main{flex-direction:row-reverse}
@@ -157,12 +164,13 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-15-v4-rotas';
+const VERSAO = '2026-12-15-v5-rotas';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const URL_DESB = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/rastreamentoDesbloqueio';
 const APP_TEC = 'https://rastreandogps.github.io/rastreando-scanner/app_tecnico.html';
 const ICV = 'https://gps.rastreandogpsbr.com.br/icv/';
 const ADMIN_EMAIL = 'admin@rastreandogpsbr.com.br';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbwz_nGoYBkWlEP2AGi6wflteT3QLwM7BJ0MOFLRXMuqj0ww2kA-pQ2PcfQA3JWvZbdP/exec'; // Planilha do APP Técnico (só para gravar a ordem do dia, igual ao APP Técnico)
 const GM_CHAVE = 'AIzaSyCJqHbTiW6ve7X4uVV9p29ngWvh0iw_qoI';
 const TECNICOS = ['Eberson', 'Jonas', 'Glauber', 'Mateus'];
 const CORES = { Glauber: '#3b82f6', Eberson: '#ef4444', Jonas: '#10b981', Mateus: '#7c3aed' };
@@ -261,7 +269,16 @@ function ouvir() {
 const horaOrd = (a, b) => (a.hora || (a.periodo === 'manha' ? '11:59' : a.periodo === 'tarde' ? '17:59' : '99:99')).localeCompare(b.hora || (b.periodo === 'manha' ? '11:59' : b.periodo === 'tarde' ? '17:59' : '99:99')) || (a.ordemDia - b.ordemDia) || String(a.nome).localeCompare(String(b.nome));
 /* v4: mesma ordem do APP Técnico — quem tem a ordem do dia (1, 2, 3…) vem primeiro, nessa ordem; o resto pelo horário */
 const ordem = (a, b) => (a.ordemDia > 0 && b.ordemDia > 0) ? (a.ordemDia - b.ordemDia || horaOrd(a, b)) : a.ordemDia > 0 ? -1 : b.ordemDia > 0 ? 1 : horaOrd(a, b);
-const doDia = () => todas.filter((o) => o.data === dia && (!o.bag || o.bag.agenda === true) && o.status !== 'cancelado').sort(ordem);
+/* v5 (dono): arrastar muda a ordem só na tela (simulação) até tocar em "Salvar esta ordem" */
+const sim = {}; let arrastando = false;
+function doDia() {
+  const l = todas.filter((o) => o.data === dia && (!o.bag || o.bag.agenda === true) && o.status !== 'cancelado').sort(ordem), g = {};
+  l.forEach((o) => { (g[tecDe(o)] = g[tecDe(o)] || []).push(o); });
+  Object.keys(g).forEach((t) => { const sq = sim[dia + '|' + t]; if (!sq) return; const real = g[t].map((o) => o.id).join(',');
+    g[t].sort((a, b) => { const ia = sq.indexOf(a.id), ib = sq.indexOf(b.id); return (ia < 0 ? 1e6 : ia) - (ib < 0 ? 1e6 : ib); });
+    if (g[t].map((o) => o.id).join(',') === real) delete sim[dia + '|' + t]; });
+  return [].concat.apply([], Object.keys(g).map((t) => g[t]));
+}
 const tecDe = (o) => o.tecnico || '-';
 const visiveis = (l) => filtro === 'todos' ? l : l.filter((o) => tecDe(o) === filtro);
 const feita = (o) => o.status === 'concluido';
@@ -396,7 +413,7 @@ async function transCalcular(tec) {
 function desenhar() {
   const l = doDia(), vis = visiveis(l), num = numeros(l);
   const fe = l.filter(feita).length;
-  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v4';
+  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v5';
   $('d-txt').textContent = diaTxt(dia); $('d-hoje').style.display = dia === hojeSP() ? 'none' : '';
   const cont = {}; l.forEach((o) => { cont[tecDe(o)] = (cont[tecDe(o)] || 0) + 1; });
   const nomes = TECNICOS.filter((t) => cont[t]).concat(Object.keys(cont).filter((t) => t !== '-' && !TECNICOS.includes(t))).concat(cont['-'] ? ['-'] : []);
@@ -415,6 +432,7 @@ function pernaTxt(a, b, tec) {
   return '';
 }
 function listaDesenhar() {
+  if (arrastando) return;
   const l = doDia(), vis = visiveis(l), num = numeros(l);
   $('pn-tit').textContent = filtro === 'todos' ? 'Ordens do dia' : (filtro === '-' ? 'Sem técnico' : 'Rota do ' + filtro);
   if (!vis.length) { $('lista').innerHTML = '<div class="vazio">Nenhuma ordem de serviço ' + (dia === hojeSP() ? 'para hoje' : 'neste dia') + (filtro === 'todos' ? '' : ' com esse filtro') + '.</div>'; return; }
@@ -427,10 +445,11 @@ function listaDesenhar() {
     const comLocal = loc.length;
     return '<div class="grp"><i style="background:' + corTec(t) + '"></i>' + (t === '-' ? 'Sem técnico' : esc(t)) + '<small>' + g.length + ' OS' + (g.length - pend.length ? ' · ' + (g.length - pend.length) + ' ✓' : '') + (completo ? ' · na rua ' + durTxt(tot) + ' · ' + kmTxt(km) : '') + '</small>' +
       (t !== '-' && comLocal > 1 && !completo ? '<button data-trans="' + esc(t) + '"' + (transPedindo[t] ? ' disabled' : '') + '>' + (transPedindo[t] ? 'Calculando…' : '🚦 Trânsito') + '</button>' : '') + '</div>' +
+      (sim[dia + '|' + t] ? '<div class="simbar"><span>✋ Ordem mudada só aqui na tela.</span><button class="df" data-desf="' + esc(t) + '">Desfazer</button>' + (t !== '-' ? '<button class="sv" data-salvar="' + esc(t) + '">💾 Salvar esta ordem</button>' : '') + '</div>' : '') +
       (mo ? '<div class="moto">🏍 ' + (mo.online ? (mo.pos.kmh >= 5 ? 'andando a ' + mo.pos.kmh + ' km/h' : 'parada') : 'sem conexão') + (pm != null ? ' · a ' + kmTxt(pm) + ' de ' + esc(primeiro(prox.nome)) + ' (linha reta)' : '') + '</div>' : '') +
       g.map((o, i) => {
         const pg = posDe(o), semLocal = pg ? '' : !o.endereco ? 'sem endereço' : (geo[o.endereco] && geo[o.endereco].nada) ? 'endereço não achado' : '';
-        return '<button class="it' + (feita(o) ? ' feita' : '') + '" data-os="' + esc(o.id) + '"><span class="n" style="background:' + corTec(o.tecnico) + '">' + (feita(o) ? '✓' : num[o.id]) + '</span><span class="tx">' +
+        return '<button class="it' + (feita(o) ? ' feita' : '') + '" data-os="' + esc(o.id) + '" data-tec="' + esc(t) + '"><span class="pega" title="Arraste para mudar a ordem">⠿</span><span class="n" style="background:' + corTec(o.tecnico) + '">' + (feita(o) ? '✓' : num[o.id]) + '</span><span class="tx">' +
           '<div class="nm">' + esc(o.nome || '(sem nome)') + '</div>' +
           '<div>' + (o.hora ? '<span class="pill hr">⏰ ' + o.hora + '</span>' : o.periodo ? '<span class="pill hr">' + (o.periodo === 'manha' ? '🌅 manhã' : '🌇 tarde') + '</span>' : '<span class="pill hr" style="background:#f1f5f9;color:#64748b;border-color:#e2e8f0">sem hora</span>') +
           '<span class="pill tp" style="background:' + corTipo(o.tipo) + '">' + esc(o.tipo || 'OS') + '</span>' + (semLocal ? '<span class="pill sl">📍 ' + semLocal + '</span>' : pg && pg.fonte === 'veiculo' ? '<span class="pill" style="background:#dbeafe;color:#1e40af">📡 ao vivo</span>' : pg && pg.nivel === 'bairro' ? '<span class="pill" style="background:#ffedd5;color:#9a3412">local aproximado</span>' : '') + '</div>' +
@@ -440,7 +459,52 @@ function listaDesenhar() {
   }).join('');
 }
 $('tecs').addEventListener('click', (ev) => { const b = ev.target.closest('[data-f]'); if (!b) return; filtro = b.dataset.f; enquadrar = true; desenhar(); });
+/* ---------- v5: arrastar os blocos (mouse: o bloco inteiro; dedo: pela alça ⠿) ---------- */
+let arr = null, arrClique = 0;
+$('lista').addEventListener('pointerdown', (ev) => {
+  const it = ev.target.closest('.it'); if (!it || ev.button > 0) return;
+  if (ev.pointerType !== 'mouse' && !ev.target.closest('.pega')) return;
+  arr = { it, tec: it.dataset.tec, x: ev.clientX, y: ev.clientY, on: false, id: ev.pointerId };
+});
+window.addEventListener('pointermove', (ev) => {
+  if (!arr || ev.pointerId !== arr.id) return;
+  if (!arr.on) { if (Math.abs(ev.clientY - arr.y) < 6 && Math.abs(ev.clientX - arr.x) < 6) return; arr.on = true; arrastando = true; arr.it.classList.add('arr'); document.body.classList.add('arrastando'); try { mapa.closePopup(); } catch (e) {} }
+  ev.preventDefault();
+  const box = $('lista').getBoundingClientRect(); if (ev.clientY < box.top + 30) $('lista').scrollTop -= 12; else if (ev.clientY > box.bottom - 30) $('lista').scrollTop += 12;
+  const irm = Array.from($('lista').querySelectorAll('.it')).filter((x) => x.dataset.tec === arr.tec && x !== arr.it);
+  $('lista').querySelectorAll('.perna').forEach((x) => { x.style.visibility = 'hidden'; });
+  let antes = null; for (const x of irm) { const b = x.getBoundingClientRect(); if (ev.clientY < b.top + b.height / 2) { antes = x; break; } }
+  if (antes) { if (arr.it.nextElementSibling !== antes) antes.parentNode.insertBefore(arr.it, antes); }
+  else if (irm.length) { const ult = irm[irm.length - 1]; if (ult.nextElementSibling !== arr.it) ult.parentNode.insertBefore(arr.it, ult.nextElementSibling); }
+}, { passive: false });
+function arrFim() {
+  if (!arr) return; const a = arr; arr = null;
+  if (!a.on) return;
+  arrastando = false; arrClique = Date.now(); document.body.classList.remove('arrastando');
+  sim[dia + '|' + a.tec] = Array.from($('lista').querySelectorAll('.it')).filter((x) => x.dataset.tec === a.tec).map((x) => x.dataset.os);
+  desenhar();
+}
+window.addEventListener('pointerup', arrFim); window.addEventListener('pointercancel', arrFim);
+async function ordemSalvar(tec) {
+  const g = doDia().filter((o) => tecDe(o) === tec); if (!g.length || !sim[dia + '|' + tec]) return;
+  if (!confirm('Gravar esta ordem para ' + tec + ' (' + diaTxt(dia) + ')?\nEla muda também no APP Técnico.\n\n' + g.map((o, i) => (i + 1) + 'º ' + o.nome).join('\n'))) return;
+  toast('Gravando a ordem…');
+  try {
+    const lote = db.batch(), agora = firebase.firestore.FieldValue.serverTimestamp();
+    g.forEach((o, i) => lote.set(db.collection('ordens_servico').doc(String(o.id)), { ordemDia: i + 1, atualizadoEm: agora }, { merge: true }));
+    await lote.commit();
+  } catch (e) { toast('Não consegui gravar: ' + ((e && e.message) || 'erro') + '. Nada mudou.'); return; }
+  g.forEach((o, i) => planilha({ action: 'salvarOrdemDia', id: o.id, tech: tec, ordem: i + 1 }, 1)); // a Planilha recebe a cópia por trás, igual ao APP Técnico
+  delete sim[dia + '|' + tec]; toast('Ordem do ' + tec + ' gravada ✅'); desenhar();
+}
+function planilha(payload, tent) {
+  fetch(GAS_URL + '?data=' + encodeURIComponent(JSON.stringify(payload)), { method: 'GET', redirect: 'follow' }).then((r) => r.text()).then((t) => { let j = null; try { j = JSON.parse(t); } catch (e) {} if (!j || !j.ok) throw new Error('Planilha'); })
+    .catch(() => { if (tent < 4) setTimeout(() => planilha(payload, tent + 1), 3000 * tent); else console.warn('[Planilha] ordem não sincronizou', payload.id); });
+}
 $('lista').addEventListener('click', (ev) => {
+  if (Date.now() - arrClique < 350) return; // soltou o arrasto: não abre o balão
+  const sv = ev.target.closest('[data-salvar]'); if (sv) { ordemSalvar(sv.dataset.salvar); return; }
+  const df = ev.target.closest('[data-desf]'); if (df) { delete sim[dia + '|' + df.dataset.desf]; desenhar(); return; }
   const t = ev.target.closest('[data-trans]'); if (t) { transCalcular(t.dataset.trans); return; }
   const b = ev.target.closest('[data-os]'); if (b) { const o = todas.find((x) => x.id === b.dataset.os), g = o && posDe(o); if (g && mapa) mapa.panTo([g.lat, g.lng], { animate: false }); detAbrir(b.dataset.os); }
 });
