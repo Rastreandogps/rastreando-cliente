@@ -64,7 +64,9 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 .grp button{border:0;border-radius:8px;padding:6px 9px;font-weight:800;font-size:.76rem;background:#ecfdf5;color:#047857}
 .grp button:disabled{opacity:.6}
 .grp button.sug{background:#ede9fe;color:#5b21b6}
-.moto{font-size:.78rem;color:#475569;margin:0 0 4px 20px}
+.moto{font-size:.78rem;color:#475569;margin:0 0 4px 20px;cursor:pointer}
+.motop{cursor:pointer}
+.popd .acts a{flex:1 1 22%}
 .it{display:flex;gap:9px;align-items:flex-start;padding:8px 6px;border-radius:10px;border:1px solid #e2e8f0;margin:4px 0;background:#fff;width:100%;text-align:left}
 .it.feita{opacity:.55}
 .it .n{flex:none;width:26px;height:26px;border-radius:50%;color:#fff;font-weight:800;font-size:.8rem;display:flex;align-items:center;justify-content:center}
@@ -172,7 +174,7 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-15-v9b-rotas';
+const VERSAO = '2026-12-15-v10-rotas';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const URL_DESB = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/rastreamentoDesbloqueio';
 const APP_TEC = 'https://rastreandogps.github.io/rastreando-scanner/app_tecnico.html';
@@ -341,7 +343,7 @@ function motosDesenhar() {
     if (filtro !== 'todos' && t.tecnico !== filtro) return;
     v[t.tecnico] = 1;
     const ic = L.divIcon({ className: '', iconSize: [46, 46], iconAnchor: [23, 23], html: '<div class="motop' + (t.online ? '' : ' off') + '"><div class="rot" style="background:' + corTec(t.tecnico) + '">🏍 ' + esc(t.tecnico) + (t.pos.kmh >= 5 ? ' · ' + t.pos.kmh + ' km/h' : '') + '</div><img src="' + ICV + (/^[a-z]+$/.test(t.icone || '') ? t.icone : 'moto') + '-preto.webp" onerror="this.onerror=null;this.src=\'' + ICV + 'moto-preto.webp\'" style="transform:rotate(' + (t.pos.kmh >= 5 ? t.pos.curso : 0) + 'deg)" alt=""></div>' });
-    if (!marcMotos[t.tecnico]) marcMotos[t.tecnico] = L.marker([t.pos.lat, t.pos.lon], { icon: ic, zIndexOffset: -1000, interactive: false }).addTo(mapa);
+    if (!marcMotos[t.tecnico]) marcMotos[t.tecnico] = L.marker([t.pos.lat, t.pos.lon], { icon: ic, zIndexOffset: -1000 }).addTo(mapa).on('click', () => setTimeout(() => motoAbrir(t.tecnico), 0));
     else { marcMotos[t.tecnico].setLatLng([t.pos.lat, t.pos.lon]); marcMotos[t.tecnico].setIcon(ic); }
   });
   Object.keys(marcMotos).forEach((k) => { if (!v[k]) { marcMotos[k].remove(); delete marcMotos[k]; } });
@@ -425,7 +427,7 @@ async function transCalcular(tec) {
 function desenhar() {
   const l = doDia(), vis = visiveis(l), num = numeros(l);
   const fe = l.filter(feita).length;
-  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v9';
+  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v10';
   $('d-txt').textContent = diaTxt(dia); $('d-hoje').style.display = dia === hojeSP() ? 'none' : '';
   const cont = {}; l.forEach((o) => { cont[tecDe(o)] = (cont[tecDe(o)] || 0) + 1; });
   const nomes = TECNICOS.filter((t) => cont[t]).concat(Object.keys(cont).filter((t) => t !== '-' && !TECNICOS.includes(t))).concat(cont['-'] ? ['-'] : []);
@@ -459,7 +461,7 @@ function listaDesenhar() {
       (t !== '-' && pend.filter((o) => posDe(o)).length > 2 ? '<button class="sug" data-sug="' + esc(t) + '" title="Põe as OS na ordem do caminho mais curto">✨ Rota sugerida</button>' : '') +
       (t !== '-' && comLocal > 1 && !completo ? '<button data-trans="' + esc(t) + '"' + (transPedindo[t] ? ' disabled' : '') + '>' + (transPedindo[t] ? 'Calculando…' : '🚦 Trânsito') + '</button>' : '') + '</div>' +
       (sim[dia + '|' + t] ? '<div class="simbar"><span>✋ Ordem mudada só aqui na tela.</span><button class="df" data-desf="' + esc(t) + '">Desfazer</button>' + (t !== '-' ? '<button class="sv" data-salvar="' + esc(t) + '">💾 Salvar esta ordem</button>' : '') + '</div>' : '') +
-      (mo ? '<div class="moto">🏍 ' + (mo.online ? (mo.pos.kmh >= 5 ? 'andando a ' + mo.pos.kmh + ' km/h' : 'parada') : 'sem conexão') + (pm != null ? ' · a ' + kmTxt(pm) + ' de ' + esc(primeiro(prox.nome)) + ' (linha reta)' : '') + '</div>' : '') +
+      (mo ? '<div class="moto" data-moto="' + esc(t) + '" role="button" title="Ver a moto no mapa">🏍 ' + (mo.online ? (mo.pos.kmh >= 5 ? 'andando a ' + mo.pos.kmh + ' km/h' : 'parada') : 'sem conexão') + (pm != null ? ' · a ' + kmTxt(pm) + ' de ' + esc(primeiro(prox.nome)) + ' (linha reta)' : '') + ' <b>›</b></div>' : '') +
       g.map((o, i) => {
         const pg = posDe(o), semLocal = pg ? '' : !o.endereco ? 'sem endereço' : (geo[o.endereco] && geo[o.endereco].nada) ? 'endereço não achado' : '';
         return '<button class="it' + (feita(o) ? ' feita' : '') + '" data-os="' + esc(o.id) + '" data-tec="' + esc(t) + '"><span class="pega" title="Arraste para mudar a ordem">⠿</span><span class="n" style="background:' + corTipo(o.tipo) + '">' + (feita(o) ? '✓' : num[o.id]) + '</span><span class="tx">' +
@@ -556,6 +558,7 @@ function planilha(payload, tent) {
 }
 $('lista').addEventListener('click', (ev) => {
   if (Date.now() - arrClique < 350) return; // soltou o arrasto: não abre o balão
+  const mt = ev.target.closest('[data-moto]'); if (mt) { motoAbrir(mt.dataset.moto); return; }
   const sg = ev.target.closest('[data-sug]'); if (sg) { rotaSugerir(sg.dataset.sug); return; }
   const sv = ev.target.closest('[data-salvar]'); if (sv) { ordemSalvar(sv.dataset.salvar); return; }
   const df = ev.target.closest('[data-desf]'); if (df) { delete sim[dia + '|' + df.dataset.desf]; desenhar(); return; }
@@ -584,6 +587,16 @@ $('cal').addEventListener('click', (ev) => { const b = ev.target.closest('[data-
 $('hd-atualizar').onclick = () => { enquadrar = true; geoBuscar(doDia(), true); motosBuscar(); desenhar(); toast('Atualizado.'); };
 $('pn-fechar').onclick = () => { const f = $('painel').classList.toggle('fechado'); $('pn-fechar').textContent = f ? '▲' : '▼'; setTimeout(() => { if (mapa) mapa.invalidateSize(); }, 80); };
 
+/* v10 (dono): 📍 Ponto = abre o Google Maps só com o ponto marcado (sem traçar rota); moto do técnico também tem card */
+const pontoUrl = (lat, lng) => 'https://www.google.com/maps/search/?api=1&query=' + Number(lat).toFixed(6) + ',' + Number(lng).toFixed(6);
+function motoAbrir(tec) {
+  const t = motos.find((m) => m.tecnico === tec), mk = marcMotos[tec]; if (!t || !mk || !mapa) { toast('A moto do ' + tec + ' não está no mapa agora.'); return; }
+  const est = t.online ? (t.pos.kmh >= 5 ? '🔵 andando a ' + t.pos.kmh + ' km/h' : '🟢 parada') : '⚫ sem conexão';
+  mapa.panTo([t.pos.lat, t.pos.lon], { animate: false });
+  mk.unbindPopup(); mk.bindPopup('<div class="popd"><h3>🏍 ' + esc(tec) + '</h3><div class="ln">' + esc(t.veiculo || 'Moto do técnico') + '</div><div class="ln"><b>' + est + '</b></div>' +
+    (t.pos.gpsMs ? '<div class="ln">📡 Posição das ' + esc(quandoTxt(t.pos.gpsMs)) + '</div>' : '') +
+    '<div class="acts"><a target="_blank" rel="noopener" href="' + pontoUrl(t.pos.lat, t.pos.lon) + '">📍 Ponto</a><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + t.pos.lat + ',' + t.pos.lon + '">🧭 Rota</a></div></div>', { maxWidth: 260, minWidth: 200, autoPanPadding: [16, 16], offset: [0, -14] }).openPopup();
+}
 /* ---------- detalhe da OS (só para ver) ---------- */
 function detAbrir(id) {
   const o = todas.find((x) => x.id === id); if (!o) return;
@@ -595,7 +608,7 @@ function detAbrir(id) {
     ln('📍', ehVivo(o.endereco) ? '📡 Veículo ao vivo' + (g && vivoTxt(g) ? ' · <b>' + esc(vivoTxt(g)) + '</b>' : g ? '' : ' (sem posição agora)') : soCoord(o.endereco) ? 'Ponto marcado no mapa (' + g.lat.toFixed(5) + ', ' + g.lng.toFixed(5) + ')' : esc(o.endereco) + (g && g.nivel === 'bairro' ? ' <span class="pill" style="background:#ffedd5;color:#9a3412">aproximado</span>' : '')) +
     ln('💵', o.valor ? 'R$ ' + esc(o.valor) : '') + ln('📝', esc(o.obs), 'obs') + ln('🗒️', o.nota ? 'Nota do técnico: ' + esc(o.nota) : '') +
     '<div class="acts">' +
-    (g ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + g.lat + ',' + g.lng + '">🧭 Rota</a>' : (o.endereco && !ehVivo(o.endereco) ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(o.endereco) + '">🧭 Ver no Maps</a>' : '')) +
+    (g ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + g.lat + ',' + g.lng + '">🧭 Rota</a><a target="_blank" rel="noopener" title="Abre o Google Maps só com o ponto marcado" href="' + pontoUrl(g.lat, g.lng) + '">📍 Ponto</a>' : (o.endereco && !ehVivo(o.endereco) ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(o.endereco) + '">🧭 Ver no Maps</a>' : '')) +
     (t.length >= 10 ? '<a class="zap" target="_blank" rel="noopener" href="https://wa.me/55' + t + '">WhatsApp</a>' : '') +
     (o.data === dia ? '<button class="enc" data-encx="' + esc(o.id) + '">⚖️ Encaixar</button>' : '') +
     '<a target="_blank" rel="noopener" href="' + APP_TEC + '">📋 APP Técnico</a>' + (noMapa ? '' : '<button class="x" data-fechar>Fechar</button>') + '</div>';
