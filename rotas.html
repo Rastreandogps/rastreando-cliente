@@ -88,6 +88,15 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 .du{display:flex;gap:10px}.du div{flex:1}
 #enc-res .ok{background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;border-radius:10px;padding:10px;font-weight:800;margin-top:8px}
 #enc-res .nao{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:10px;font-weight:800;margin-top:8px}
+.leaflet-popup-content{margin:10px 12px}
+.popd{font-size:.8rem;line-height:1.3;min-width:220px}
+.popd h3{margin:0 18px 2px 0;font-size:.95rem}
+.popd .sub{margin:0 0 2px}
+.popd .ln{padding:4px 0;border-bottom:1px solid #f1f5f9;font-size:.8rem}
+.popd .ln.obs{max-height:4.2em;overflow:auto;color:#475569;font-size:.74rem}
+.popd .acts{gap:6px;margin-top:8px}
+.popd .acts a,.popd .acts button{padding:8px 6px;font-size:.76rem;border-radius:8px;color:#1e3a8a}
+.popd .acts .zap{color:#166534}.popd .acts .enc{color:#92400e}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:.88rem;font-weight:700;z-index:9999;display:none;max-width:90%}
 @media (min-width:900px){
   main{flex-direction:row-reverse}
@@ -138,7 +147,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-15-v2-rotas';
+const VERSAO = '2026-12-15-v3-rotas';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const URL_DESB = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/rastreamentoDesbloqueio';
 const APP_TEC = 'https://rastreandogps.github.io/rastreando-scanner/app_tecnico.html';
@@ -323,7 +332,7 @@ function mapaDesenhar(l, num) {
     const g = posDe(o); if (!g) return;
     v[o.id] = 1; pts.push([g.lat, g.lng]);
     const ic = L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17], html: '<div class="pino' + (feita(o) ? ' feita' : '') + '"><div class="b" style="background:' + corTec(o.tecnico) + '">' + (feita(o) ? '✓' : num[o.id]) + '</div><i class="tipo" style="background:' + corTipo(o.tipo) + '"></i><div class="rot">' + (o.hora ? o.hora + ' · ' : '') + esc(primeiro(o.nome)) + '</div></div>' });
-    if (!marc[o.id]) { marc[o.id] = L.marker([g.lat, g.lng], { icon: ic }).addTo(mapa); marc[o.id].on('click', () => detAbrir(o.id)); }
+    if (!marc[o.id]) { marc[o.id] = L.marker([g.lat, g.lng], { icon: ic }).addTo(mapa); marc[o.id].on('click', () => setTimeout(() => detAbrir(o.id), 0)); }
     else { marc[o.id].setLatLng([g.lat, g.lng]); marc[o.id].setIcon(ic); }
   });
   Object.keys(marc).forEach((k) => { if (!v[k]) { marc[k].remove(); delete marc[k]; } });
@@ -375,7 +384,7 @@ async function transCalcular(tec) {
 function desenhar() {
   const l = doDia(), vis = visiveis(l), num = numeros(l);
   const fe = l.filter(feita).length;
-  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v2';
+  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v3';
   $('d-txt').textContent = diaTxt(dia); $('d-inp').value = dia; $('d-hoje').style.display = dia === hojeSP() ? 'none' : '';
   const cont = {}; l.forEach((o) => { cont[tecDe(o)] = (cont[tecDe(o)] || 0) + 1; });
   const nomes = TECNICOS.filter((t) => cont[t]).concat(Object.keys(cont).filter((t) => t !== '-' && !TECNICOS.includes(t))).concat(cont['-'] ? ['-'] : []);
@@ -421,7 +430,7 @@ function listaDesenhar() {
 $('tecs').addEventListener('click', (ev) => { const b = ev.target.closest('[data-f]'); if (!b) return; filtro = b.dataset.f; enquadrar = true; desenhar(); });
 $('lista').addEventListener('click', (ev) => {
   const t = ev.target.closest('[data-trans]'); if (t) { transCalcular(t.dataset.trans); return; }
-  const b = ev.target.closest('[data-os]'); if (b) { const o = todas.find((x) => x.id === b.dataset.os), g = o && posDe(o); if (g && mapa) mapa.setView([g.lat, g.lng], Math.max(mapa.getZoom(), 15)); detAbrir(b.dataset.os); }
+  const b = ev.target.closest('[data-os]'); if (b) { const o = todas.find((x) => x.id === b.dataset.os), g = o && posDe(o); if (g && mapa) mapa.panTo([g.lat, g.lng], { animate: false }); detAbrir(b.dataset.os); }
 });
 function mudarDia(d) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; dia = d; enquadrar = true; desenhar(); }
 $('d-ant').onclick = () => mudarDia(somaDia(dia, -1));
@@ -434,20 +443,23 @@ $('pn-fechar').onclick = () => { const f = $('painel').classList.toggle('fechado
 /* ---------- detalhe da OS (só para ver) ---------- */
 function detAbrir(id) {
   const o = todas.find((x) => x.id === id); if (!o) return;
-  const g = posDe(o), t = telDe(o.telefone), ln = (ic, tx) => tx ? '<div class="ln">' + ic + ' ' + tx + '</div>' : '';
-  $('det-cx').innerHTML = '<h3>' + esc(o.nome || '(sem nome)') + '</h3><div class="sub"><span class="pill tp" style="background:' + corTipo(o.tipo) + '">' + esc(o.tipo || 'OS') + '</span>' + (feita(o) ? '<span class="pill" style="background:#e2e8f0;color:#334155">✓ concluída</span>' : '') + '</div>' +
+  const g = posDe(o), t = telDe(o.telefone), ln = (ic, tx, c) => tx ? '<div class="ln' + (c ? ' ' + c : '') + '">' + ic + ' ' + tx + '</div>' : '', mk = marc[id], noMapa = !!(mk && mapa);
+  const html = '<h3>' + esc(o.nome || '(sem nome)') + '</h3><div class="sub"><span class="pill tp" style="background:' + corTipo(o.tipo) + '">' + esc(o.tipo || 'OS') + '</span>' + (feita(o) ? '<span class="pill" style="background:#e2e8f0;color:#334155">✓ concluída</span>' : '') + '</div>' +
     ln('👷', '<b style="color:' + corTec(o.tecnico) + '">' + esc(o.tecnico || 'Sem técnico') + '</b>') +
     ln('⏰', esc(diaTxt(o.data)) + (o.hora ? ' às <b>' + o.hora + '</b>' : o.periodo ? ' · ' + (o.periodo === 'manha' ? 'manhã' : 'tarde') : ' · sem hora marcada')) +
     ln('🚘', esc(o.veiculo)) +
     ln('📍', ehVivo(o.endereco) ? 'Localização ao vivo do veículo' : soCoord(o.endereco) ? 'Ponto marcado no mapa (' + g.lat.toFixed(5) + ', ' + g.lng.toFixed(5) + ')' : esc(o.endereco) + (g && g.nivel === 'bairro' ? ' <span class="pill" style="background:#ffedd5;color:#9a3412">aproximado</span>' : '')) +
-    ln('💵', o.valor ? 'R$ ' + esc(o.valor) : '') + ln('📝', esc(o.obs)) + ln('🗒️', o.nota ? 'Nota do técnico: ' + esc(o.nota) : '') +
+    ln('💵', o.valor ? 'R$ ' + esc(o.valor) : '') + ln('📝', esc(o.obs), 'obs') + ln('🗒️', o.nota ? 'Nota do técnico: ' + esc(o.nota) : '') +
     '<div class="acts">' +
     (g ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + g.lat + ',' + g.lng + '">🧭 Rota</a>' : (o.endereco && !ehVivo(o.endereco) ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(o.endereco) + '">🧭 Ver no Maps</a>' : '')) +
     (t.length >= 10 ? '<a class="zap" target="_blank" rel="noopener" href="https://wa.me/55' + t + '">WhatsApp</a>' : '') +
     (o.data === dia ? '<button class="enc" data-encx="' + esc(o.id) + '">⚖️ Encaixar</button>' : '') +
-    '<a target="_blank" rel="noopener" href="' + APP_TEC + '">📋 Abrir o APP Técnico</a><button class="x" data-fechar>Fechar</button></div>';
-  $('det').classList.add('on');
+    '<a target="_blank" rel="noopener" href="' + APP_TEC + '">📋 APP Técnico</a>' + (noMapa ? '' : '<button class="x" data-fechar>Fechar</button>') + '</div>';
+  /* v3 (dono): com ponto no mapa, abre um balão pequeno com a pontinha em cima do pino; sem ponto, a janela de antes */
+  if (noMapa) { $('det').classList.remove('on'); mk.unbindPopup(); mk.bindPopup('<div class="popd">' + html + '</div>', { maxWidth: 280, minWidth: 220, autoPanPadding: [16, 16], offset: [0, -10] }).openPopup(); return; }
+  $('det-cx').innerHTML = html; $('det').classList.add('on');
 }
+$('mapa').addEventListener('click', (ev) => { const e = ev.target.closest('[data-encx]'); if (e) { mapa.closePopup(); encAbrir(e.dataset.encx); } });
 $('det').addEventListener('click', (ev) => {
   const e = ev.target.closest('[data-encx]'); if (e) { $('det').classList.remove('on'); encAbrir(e.dataset.encx); return; }
   if (ev.target === $('det') || ev.target.closest('[data-fechar]')) $('det').classList.remove('on');
