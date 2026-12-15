@@ -47,6 +47,8 @@ header .sp{flex:1}header button{background:rgba(255,255,255,.18);color:#fff;bord
 .chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
 .chip.on{background:#0f172a;color:#fff;border-color:#0f172a}
 .chip small{font-weight:700;opacity:.75}
+#leg{display:flex;gap:12px;flex-wrap:wrap;background:#fff;padding:4px 12px 6px;border-bottom:1px solid #e2e8f0;font-size:.72rem;font-weight:700;color:#475569}
+#leg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
 main{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 #mapa{flex:1;min-height:120px;background:#e2e8f0;z-index:0}
 #painel{background:#fff;border-top:1px solid #cbd5e1;max-height:46%;display:flex;flex-direction:column;box-shadow:0 -4px 14px rgba(15,23,42,.08)}
@@ -136,6 +138,7 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
   <header><div><b>Rotas</b><small id="hd-sub">…</small></div><span class="sp"></span><button data-inst class="inst">⬇️ Instalar</button><button id="hd-atualizar">↻</button><button id="hd-sair">Sair</button></header>
   <div id="dias"><button id="d-ant" aria-label="Dia anterior">◀</button><label id="d-lab" role="button" title="Abrir o calendário">📅 <span id="d-txt">Hoje</span></label><button id="d-prox" aria-label="Próximo dia">▶</button><button id="d-hoje" class="hoje">Hoje</button></div>
   <div id="tecs"></div>
+  <div id="leg"><span><i style="background:#10b981"></i>Instalação</span><span><i style="background:#f59e0b"></i>Manutenção</span><span><i style="background:#ef4444"></i>Remoção</span><span><i style="background:#8b5cf6"></i>Substituição</span><span style="color:#94a3b8">· linha e pontinho = técnico</span></div>
   <main>
     <div id="mapa"></div>
     <div id="painel">
@@ -165,7 +168,7 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-15-v6-rotas';
+const VERSAO = '2026-12-15-v7-rotas';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const URL_DESB = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/rastreamentoDesbloqueio';
 const APP_TEC = 'https://rastreandogps.github.io/rastreando-scanner/app_tecnico.html';
@@ -361,7 +364,7 @@ function mapaDesenhar(l, num) {
   l.forEach((o) => {
     const g = posDe(o); if (!g) return;
     v[o.id] = 1; pts.push([g.lat, g.lng]);
-    const ic = L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17], html: '<div class="pino' + (feita(o) ? ' feita' : '') + '"><div class="b" style="background:' + corTec(o.tecnico) + '">' + (feita(o) ? '✓' : num[o.id]) + '</div><i class="tipo" style="background:' + corTipo(o.tipo) + '"></i><div class="rot">' + (o.hora ? o.hora + ' · ' : '') + esc(primeiro(o.nome)) + '</div></div>' });
+    const ic = L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17], html: '<div class="pino' + (feita(o) ? ' feita' : '') + '"><div class="b" style="background:' + corTipo(o.tipo) + '">' + (feita(o) ? '✓' : num[o.id]) + '</div><i class="tipo" title="Técnico" style="background:' + corTec(o.tecnico) + '"></i><div class="rot">' + (o.hora ? o.hora + ' · ' : '') + esc(primeiro(o.nome)) + '</div></div>' });
     if (!marc[o.id]) { marc[o.id] = L.marker([g.lat, g.lng], { icon: ic }).addTo(mapa); marc[o.id].on('click', () => setTimeout(() => detAbrir(o.id), 0)); }
     else { marc[o.id].setLatLng([g.lat, g.lng]); marc[o.id].setIcon(ic); }
   });
@@ -414,7 +417,7 @@ async function transCalcular(tec) {
 function desenhar() {
   const l = doDia(), vis = visiveis(l), num = numeros(l);
   const fe = l.filter(feita).length;
-  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v6';
+  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v7';
   $('d-txt').textContent = diaTxt(dia); $('d-hoje').style.display = dia === hojeSP() ? 'none' : '';
   const cont = {}; l.forEach((o) => { cont[tecDe(o)] = (cont[tecDe(o)] || 0) + 1; });
   const nomes = TECNICOS.filter((t) => cont[t]).concat(Object.keys(cont).filter((t) => t !== '-' && !TECNICOS.includes(t))).concat(cont['-'] ? ['-'] : []);
@@ -451,7 +454,7 @@ function listaDesenhar() {
       (mo ? '<div class="moto">🏍 ' + (mo.online ? (mo.pos.kmh >= 5 ? 'andando a ' + mo.pos.kmh + ' km/h' : 'parada') : 'sem conexão') + (pm != null ? ' · a ' + kmTxt(pm) + ' de ' + esc(primeiro(prox.nome)) + ' (linha reta)' : '') + '</div>' : '') +
       g.map((o, i) => {
         const pg = posDe(o), semLocal = pg ? '' : !o.endereco ? 'sem endereço' : (geo[o.endereco] && geo[o.endereco].nada) ? 'endereço não achado' : '';
-        return '<button class="it' + (feita(o) ? ' feita' : '') + '" data-os="' + esc(o.id) + '" data-tec="' + esc(t) + '"><span class="pega" title="Arraste para mudar a ordem">⠿</span><span class="n" style="background:' + corTec(o.tecnico) + '">' + (feita(o) ? '✓' : num[o.id]) + '</span><span class="tx">' +
+        return '<button class="it' + (feita(o) ? ' feita' : '') + '" data-os="' + esc(o.id) + '" data-tec="' + esc(t) + '"><span class="pega" title="Arraste para mudar a ordem">⠿</span><span class="n" style="background:' + corTipo(o.tipo) + '">' + (feita(o) ? '✓' : num[o.id]) + '</span><span class="tx">' +
           '<div class="nm">' + esc(o.nome || '(sem nome)') + '</div>' +
           '<div>' + (o.hora ? '<span class="pill hr">⏰ ' + o.hora + '</span>' : o.periodo ? '<span class="pill hr">' + (o.periodo === 'manha' ? '🌅 manhã' : '🌇 tarde') + '</span>' : '<span class="pill hr" style="background:#f1f5f9;color:#64748b;border-color:#e2e8f0">sem hora</span>') +
           '<span class="pill tp" style="background:' + corTipo(o.tipo) + '">' + esc(o.tipo || 'OS') + '</span>' + (semLocal ? '<span class="pill sl">📍 ' + semLocal + '</span>' : pg && pg.fonte === 'veiculo' ? '<span class="pill" style="background:#dbeafe;color:#1e40af">📡 ao vivo</span>' : pg && pg.nivel === 'bairro' ? '<span class="pill" style="background:#ffedd5;color:#9a3412">local aproximado</span>' : '') + '</div>' +
