@@ -138,7 +138,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-15-v1-rotas';
+const VERSAO = '2026-12-15-v1b-rotas';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const URL_DESB = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/rastreamentoDesbloqueio';
 const APP_TEC = 'https://rastreandogps.github.io/rastreando-scanner/app_tecnico.html';
@@ -387,9 +387,10 @@ function listaDesenhar() {
   const grupos = {}; vis.forEach((o) => { (grupos[tecDe(o)] = grupos[tecDe(o)] || []).push(o); });
   $('lista').innerHTML = Object.keys(grupos).map((t) => {
     const g = grupos[t], pend = g.filter((o) => !feita(o)), mo = motos.find((m) => m.tecnico === t);
-    let tot = 0, km = 0, completo = g.length > 1; for (let i = 0; i < g.length - 1; i++) { const x = trans[transK(g[i], g[i + 1])]; if (x) { tot += x.min; km += Number(x.km) || 0; } else completo = false; }
+    const loc = g.filter((o) => o.endereco && posDe(o)); /* trânsito só entre as OS que têm local no mapa (pula as sem endereço) */
+    let tot = 0, km = 0, completo = loc.length > 1; for (let i = 0; i < loc.length - 1; i++) { const x = trans[transK(loc[i], loc[i + 1])]; if (x) { tot += x.min; km += Number(x.km) || 0; } else completo = false; }
     const prox = pend.find((o) => posDe(o)), pm = prox && mo ? dist([mo.pos.lat, mo.pos.lon], [posDe(prox).lat, posDe(prox).lng]) : null;
-    const comLocal = g.filter((o) => o.endereco && posDe(o)).length;
+    const comLocal = loc.length;
     return '<div class="grp"><i style="background:' + corTec(t) + '"></i>' + (t === '-' ? 'Sem técnico' : esc(t)) + '<small>' + g.length + ' OS' + (g.length - pend.length ? ' · ' + (g.length - pend.length) + ' ✓' : '') + (completo ? ' · na rua ' + durTxt(tot) + ' · ' + kmTxt(km) : '') + '</small>' +
       (t !== '-' && comLocal > 1 && !completo ? '<button data-trans="' + esc(t) + '"' + (transPedindo[t] ? ' disabled' : '') + '>' + (transPedindo[t] ? 'Calculando…' : '🚦 Trânsito') + '</button>' : '') + '</div>' +
       (mo ? '<div class="moto">🏍 ' + (mo.online ? (mo.pos.kmh >= 5 ? 'andando a ' + mo.pos.kmh + ' km/h' : 'parada') : 'sem conexão') + (pm != null ? ' · a ' + kmTxt(pm) + ' de ' + esc(primeiro(prox.nome)) + ' (linha reta)' : '') + '</div>' : '') +
@@ -400,7 +401,7 @@ function listaDesenhar() {
           '<div>' + (o.hora ? '<span class="pill hr">⏰ ' + o.hora + '</span>' : o.periodo ? '<span class="pill hr">' + (o.periodo === 'manha' ? '🌅 manhã' : '🌇 tarde') + '</span>' : '<span class="pill hr" style="background:#f1f5f9;color:#64748b;border-color:#e2e8f0">sem hora</span>') +
           '<span class="pill tp" style="background:' + corTipo(o.tipo) + '">' + esc(o.tipo || 'OS') + '</span>' + (semLocal ? '<span class="pill sl">📍 ' + semLocal + '</span>' : pg && pg.fonte === 'veiculo' ? '<span class="pill" style="background:#dbeafe;color:#1e40af">📡 ao vivo</span>' : pg && pg.nivel === 'bairro' ? '<span class="pill" style="background:#ffedd5;color:#9a3412">local aproximado</span>' : '') + '</div>' +
           '<div class="sb">' + esc(o.veiculo || '') + (o.veiculo && o.endereco && !ehVivo(o.endereco) ? ' · ' : '') + (ehVivo(o.endereco) ? '' : esc(o.endereco)) + '</div></span></button>' +
-          (i < g.length - 1 && pernaTxt(o, g[i + 1], t) ? '<div class="perna">' + pernaTxt(o, g[i + 1], t) + '</div>' : '');
+          (() => { const k = loc.indexOf(o), nx = k >= 0 ? loc[k + 1] : null, tx = nx ? pernaTxt(o, nx, t) : ''; return tx ? '<div class="perna">' + tx + (nx !== g[i + 1] ? ' · até ' + esc(primeiro(nx.nome)) : '') + '</div>' : ''; })();
       }).join('');
   }).join('');
 }
