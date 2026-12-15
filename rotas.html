@@ -138,7 +138,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-15-v1b-rotas';
+const VERSAO = '2026-12-15-v2-rotas';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const URL_DESB = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/rastreamentoDesbloqueio';
 const APP_TEC = 'https://rastreandogps.github.io/rastreando-scanner/app_tecnico.html';
@@ -231,7 +231,7 @@ function osDe(doc) {
   let hora = (/\[H:(\d{1,2}:\d{2})\]/.exec(obs) || [])[1] || ''; if (hora && hora.length === 4) hora = '0' + hora;
   return { id: doc.id, tecnico: String(d.tecnico || '').trim(), nome: d.nome || '', telefone: d.telefone || '', endereco: String(d.endereco || '').trim(), tipo: d.tipo || '', data, veiculo: d.veiculo || '',
     status: d.status || 'ativo', hora, periodo: (/\[P:(manha|tarde)\]/.exec(obs) || [])[1] || '', obs: obs.replace(/\s*\[[A-Z]{1,4}:[^\]]*\]\s*/g, ' ').trim(), ordemDia: Number(d.ordemDia) || 0,
-    nota: d.notaTecnico || '', valor: d.valorInstalacao || '', bag: (d.bagulho && d.bagulho.em) ? d.bagulho : null };
+    obsCru: obs, nota: d.notaTecnico || '', valor: d.valorInstalacao || '', bag: (d.bagulho && d.bagulho.em) ? d.bagulho : null };
 }
 function ouvir() {
   db = db || firebase.firestore();
@@ -251,7 +251,8 @@ try { const g = JSON.parse(localStorage.getItem('rotas_geo') || '{}'); Object.ke
 function geoSalvar() { try { const o = {}; Object.keys(geo).forEach((k) => { if (geo[k] && !ehVivo(k) && isFinite(geo[k].lat)) o[k] = geo[k]; }); localStorage.setItem('rotas_geo', JSON.stringify(o)); } catch (e) {} }
 async function geoBuscar(lista, forcar) {
   if (geoPedindo) return;
-  const pedir = Array.from(new Set(lista.map((o) => o.endereco).filter((e) => e && (geo[e] === undefined || (forcar && ehVivo(e)))))).slice(0, 60);
+  lista.forEach((o) => { const g = geo[o.endereco]; if (o.endereco && g && g.nada && !soCoord(o.endereco) && !coordDe(o.obsCru)) livreBuscar(o.endereco); });
+  const pedir = Array.from(new Set(lista.map((o) => o.endereco).filter((e) => e && !soCoord(e) && (geo[e] === undefined || (forcar && ehVivo(e)))))).slice(0, 60);
   if (!pedir.length) return;
   geoPedindo = true;
   try {
@@ -261,7 +262,19 @@ async function geoBuscar(lista, forcar) {
   } catch (e) { console.warn('[rotas] geo', e && e.message); pedir.forEach((e2) => { if (geo[e2] === undefined) geo[e2] = null; }); setTimeout(() => { pedir.forEach((e2) => { if (geo[e2] === null) delete geo[e2]; }); }, 30000); }
   finally { geoPedindo = false; desenhar(); }
 }
-const posDe = (o) => { const g = geo[o.endereco]; return g && isFinite(g.lat) ? g : null; };
+/* v2: endereço que já é coordenada ("-22.82, -43.06" ou link do Maps com ?q=lat,lng) entra direto; se o Google não achar o texto, vale o link 📍 da observação e, por último, o mapa gratuito (aproximado) */
+function coordDe(t) { const m = /(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/.exec(String(t || '')); if (!m) return null; const lat = Number(m[1]), lng = Number(m[2]); return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null; }
+const soCoord = (e) => /^\s*-?\d{1,2}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}\s*$/.test(e) || (/^https?:\/\/\S+$/i.test(e) && !ehVivo(e) && !!coordDe(e));
+const posDe = (o) => {
+  if (o.endereco && soCoord(o.endereco)) return Object.assign({ nivel: 'exato', fonte: 'coord' }, coordDe(o.endereco));
+  const g = geo[o.endereco]; if (g && isFinite(g.lat)) return g;
+  const c = o.endereco && g && g.nada ? coordDe(o.obsCru) : null; if (c) return Object.assign({ nivel: 'exato', fonte: 'obs' }, c);
+  const n = o.endereco ? geoLivre[o.endereco] : null; return n && isFinite(n.lat) ? n : null;
+};
+const geoLivre = {}; let livreFila = Promise.resolve();
+function livreBuscar(e) { if (geoLivre[e] !== undefined) return; geoLivre[e] = null;
+  livreFila = livreFila.then(async () => { try { const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=' + encodeURIComponent(e.replace(/\([^)]*\)/g, ' ') + ', Rio de Janeiro, Brasil')); const j = await r.json();
+      if (j && j[0]) { geoLivre[e] = { lat: Number(j[0].lat), lng: Number(j[0].lon), nivel: 'bairro', fonte: 'livre' }; desenhar(); } } catch (er) {} await new Promise((ok) => setTimeout(ok, 1100)); }); }
 
 /* ---------- motos dos técnicos (ao vivo) ---------- */
 async function motosBuscar() {
@@ -350,7 +363,7 @@ async function transCalcular(tec) {
     for (let i = 0; i < l.length - 1; i += 3) {
       const ped = l.slice(i, i + 4); if (ped.length < 2) break;
       if (ped.slice(0, -1).every((o, j) => trans[transK(o, ped[j + 1])])) continue;
-      const pts = ped.map((o) => ({ end: o.endereco, saida: o.hora ? msDe(dia, o.hora) + durDe(o) * 60000 : 0 }));
+      const pts = ped.map((o) => { const g = posDe(o); return { end: o.endereco, lat: g.lat, lng: g.lng, saida: o.hora ? msDe(dia, o.hora) + durDe(o) * 60000 : 0 }; });
       const r = await Promise.race([srv({ acao: 'encaixe', pontos: pts }), new Promise((_, rej) => setTimeout(() => rej(new Error('O Google demorou para responder.')), 40000))]);
       ((r && r.trechos) || []).forEach((t, j) => { if (t && !t.erro && ped[j + 1]) trans[transK(ped[j], ped[j + 1])] = t; });
     }
@@ -362,7 +375,7 @@ async function transCalcular(tec) {
 function desenhar() {
   const l = doDia(), vis = visiveis(l), num = numeros(l);
   const fe = l.filter(feita).length;
-  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v1';
+  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v2';
   $('d-txt').textContent = diaTxt(dia); $('d-inp').value = dia; $('d-hoje').style.display = dia === hojeSP() ? 'none' : '';
   const cont = {}; l.forEach((o) => { cont[tecDe(o)] = (cont[tecDe(o)] || 0) + 1; });
   const nomes = TECNICOS.filter((t) => cont[t]).concat(Object.keys(cont).filter((t) => t !== '-' && !TECNICOS.includes(t))).concat(cont['-'] ? ['-'] : []);
@@ -395,12 +408,12 @@ function listaDesenhar() {
       (t !== '-' && comLocal > 1 && !completo ? '<button data-trans="' + esc(t) + '"' + (transPedindo[t] ? ' disabled' : '') + '>' + (transPedindo[t] ? 'Calculando…' : '🚦 Trânsito') + '</button>' : '') + '</div>' +
       (mo ? '<div class="moto">🏍 ' + (mo.online ? (mo.pos.kmh >= 5 ? 'andando a ' + mo.pos.kmh + ' km/h' : 'parada') : 'sem conexão') + (pm != null ? ' · a ' + kmTxt(pm) + ' de ' + esc(primeiro(prox.nome)) + ' (linha reta)' : '') + '</div>' : '') +
       g.map((o, i) => {
-        const pg = posDe(o), semLocal = !o.endereco ? 'sem endereço' : (geo[o.endereco] && geo[o.endereco].nada) ? 'endereço não achado' : '';
+        const pg = posDe(o), semLocal = pg ? '' : !o.endereco ? 'sem endereço' : (geo[o.endereco] && geo[o.endereco].nada) ? 'endereço não achado' : '';
         return '<button class="it' + (feita(o) ? ' feita' : '') + '" data-os="' + esc(o.id) + '"><span class="n" style="background:' + corTec(o.tecnico) + '">' + (feita(o) ? '✓' : num[o.id]) + '</span><span class="tx">' +
           '<div class="nm">' + esc(o.nome || '(sem nome)') + '</div>' +
           '<div>' + (o.hora ? '<span class="pill hr">⏰ ' + o.hora + '</span>' : o.periodo ? '<span class="pill hr">' + (o.periodo === 'manha' ? '🌅 manhã' : '🌇 tarde') + '</span>' : '<span class="pill hr" style="background:#f1f5f9;color:#64748b;border-color:#e2e8f0">sem hora</span>') +
           '<span class="pill tp" style="background:' + corTipo(o.tipo) + '">' + esc(o.tipo || 'OS') + '</span>' + (semLocal ? '<span class="pill sl">📍 ' + semLocal + '</span>' : pg && pg.fonte === 'veiculo' ? '<span class="pill" style="background:#dbeafe;color:#1e40af">📡 ao vivo</span>' : pg && pg.nivel === 'bairro' ? '<span class="pill" style="background:#ffedd5;color:#9a3412">local aproximado</span>' : '') + '</div>' +
-          '<div class="sb">' + esc(o.veiculo || '') + (o.veiculo && o.endereco && !ehVivo(o.endereco) ? ' · ' : '') + (ehVivo(o.endereco) ? '' : esc(o.endereco)) + '</div></span></button>' +
+          '<div class="sb">' + esc(o.veiculo || '') + (o.veiculo && o.endereco && !ehVivo(o.endereco) && !soCoord(o.endereco) ? ' · ' : '') + (ehVivo(o.endereco) || soCoord(o.endereco) ? '' : esc(o.endereco)) + '</div></span></button>' +
           (() => { const k = loc.indexOf(o), nx = k >= 0 ? loc[k + 1] : null, tx = nx ? pernaTxt(o, nx, t) : ''; return tx ? '<div class="perna">' + tx + (nx !== g[i + 1] ? ' · até ' + esc(primeiro(nx.nome)) : '') + '</div>' : ''; })();
       }).join('');
   }).join('');
@@ -426,7 +439,7 @@ function detAbrir(id) {
     ln('👷', '<b style="color:' + corTec(o.tecnico) + '">' + esc(o.tecnico || 'Sem técnico') + '</b>') +
     ln('⏰', esc(diaTxt(o.data)) + (o.hora ? ' às <b>' + o.hora + '</b>' : o.periodo ? ' · ' + (o.periodo === 'manha' ? 'manhã' : 'tarde') : ' · sem hora marcada')) +
     ln('🚘', esc(o.veiculo)) +
-    ln('📍', ehVivo(o.endereco) ? 'Localização ao vivo do veículo' : esc(o.endereco) + (g && g.nivel === 'bairro' ? ' <span class="pill" style="background:#ffedd5;color:#9a3412">aproximado</span>' : '')) +
+    ln('📍', ehVivo(o.endereco) ? 'Localização ao vivo do veículo' : soCoord(o.endereco) ? 'Ponto marcado no mapa (' + g.lat.toFixed(5) + ', ' + g.lng.toFixed(5) + ')' : esc(o.endereco) + (g && g.nivel === 'bairro' ? ' <span class="pill" style="background:#ffedd5;color:#9a3412">aproximado</span>' : '')) +
     ln('💵', o.valor ? 'R$ ' + esc(o.valor) : '') + ln('📝', esc(o.obs)) + ln('🗒️', o.nota ? 'Nota do técnico: ' + esc(o.nota) : '') +
     '<div class="acts">' +
     (g ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + g.lat + ',' + g.lng + '">🧭 Rota</a>' : (o.endereco && !ehVivo(o.endereco) ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(o.endereco) + '">🧭 Ver no Maps</a>' : '')) +
@@ -467,9 +480,10 @@ $('enc-ok').onclick = async () => {
   if ([A, X, B].some((o) => o && !o.endereco)) return er('Uma das OS está sem endereço.');
   const dA = Math.max(5, Number($('enc-da').value) || 45), dX = Math.max(5, Number($('enc-dx').value) || 45);
   const fimA = A ? msDe(dia, A.hora) + dA * 60000 : 0, horaB = B ? msDe(dia, B.hora) : 0, pts = [];
-  if (A) pts.push({ end: A.endereco, saida: fimA });
-  pts.push({ end: X.endereco, saida: A ? fimA + 30 * 60000 + dX * 60000 : horaB - 90 * 60000 });
-  if (B) pts.push({ end: B.endereco, saida: 0 });
+  const pt = (o, saida) => { const g = posDe(o); return g ? { end: o.endereco, lat: g.lat, lng: g.lng, saida } : { end: o.endereco, saida }; };
+  if (A) pts.push(pt(A, fimA));
+  pts.push(pt(X, A ? fimA + 30 * 60000 + dX * 60000 : horaB - 90 * 60000));
+  if (B) pts.push(pt(B, 0));
   btn.disabled = true; btn.textContent = 'Calculando com o trânsito…'; res.innerHTML = '';
   try {
     const r = await Promise.race([srv({ acao: 'encaixe', pontos: pts }), new Promise((_, rej) => setTimeout(() => rej(new Error('O Google demorou para responder. Tente de novo.')), 40000))]);
