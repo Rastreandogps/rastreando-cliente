@@ -52,7 +52,11 @@ header .sp{flex:1}header button{background:rgba(255,255,255,.18);color:#fff;bord
 main{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 #mapa{flex:1;min-height:120px;background:#e2e8f0;z-index:0}
 #painel{background:#fff;border-top:1px solid #cbd5e1;max-height:46%;display:flex;flex-direction:column;box-shadow:0 -4px 14px rgba(15,23,42,.08)}
-#painel.fechado #lista{display:none}
+#painel.fechado{display:none}
+#abrir-lista{display:none;position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:800;border:0;border-radius:999px;padding:11px 18px;background:#0f172a;color:#fff;font-weight:800;font-size:.88rem;box-shadow:0 4px 14px rgba(0,0,0,.35);white-space:nowrap}
+main.lista-fechada #abrir-lista{display:block}
+#app.cheio #dias,#app.cheio #tecs,#app.cheio #leg{display:none}
+#bt-cheio{position:absolute;right:10px;top:10px;z-index:800;border:0;border-radius:10px;width:40px;height:40px;background:#fff;color:#0f172a;font-size:1.1rem;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 #pn-top{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #f1f5f9}
 #pn-top b{flex:1;font-size:.9rem}
 #pn-top button{border:0;border-radius:8px;padding:7px 10px;font-weight:800;font-size:.8rem;background:#eff6ff;color:#1e3a8a}
@@ -126,7 +130,6 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 @media (min-width:900px){
   main{flex-direction:row-reverse}
   #painel{max-height:none;width:400px;border-top:0;border-right:1px solid #cbd5e1}
-  #painel.fechado{width:auto}#painel.fechado #pn-top b{display:none}
   .ovl{align-items:center}.cx{border-radius:18px}
 }
 </style>
@@ -147,8 +150,10 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
   <div id="leg"><span><i style="background:#10b981"></i>Instalação</span><span><i style="background:#f59e0b"></i>Manutenção</span><span><i style="background:#ef4444"></i>Remoção</span><span><i style="background:#8b5cf6"></i>Substituição</span><span style="color:#94a3b8">· linha e pontinho = técnico</span></div>
   <main>
     <div id="mapa"></div>
+    <button id="abrir-lista">▲ Mostrar a lista</button>
+    <button id="bt-cheio" title="Esconder as barras de cima e aumentar o mapa">⤢</button>
     <div id="painel">
-      <div id="pn-top"><b id="pn-tit">Ordens do dia</b><button class="enc" id="pn-enc">⚖️ Encaixe</button><button id="pn-fechar">▼</button></div>
+      <div id="pn-top"><b id="pn-tit">Ordens do dia</b><button class="enc" id="pn-enc">⚖️ Encaixe</button><button id="pn-fechar" title="Recolher a lista e aumentar o mapa">▼ Recolher</button></div>
       <div id="lista"></div>
     </div>
   </main>
@@ -174,7 +179,7 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-15-v10-rotas';
+const VERSAO = '2026-12-15-v11-rotas';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const URL_DESB = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/rastreamentoDesbloqueio';
 const APP_TEC = 'https://rastreandogps.github.io/rastreando-scanner/app_tecnico.html';
@@ -334,7 +339,7 @@ async function motosBuscar() {
   try {
     const r = await fetch(URL_DESB, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'tecPosicoes', idToken: await u.getIdToken() }) });
     const j = await r.json().catch(() => ({}));
-    if (r.ok) { motos = (j.tecnicos || []).filter((t) => t.pos && isFinite(t.pos.lat)); motosDesenhar(); listaDesenhar(); }
+    if (r.ok) { motos = (j.tecnicos || []).filter((t) => t.pos && isFinite(t.pos.lat)); motosDesenhar(); if (mapa) linhasDesenhar(visiveis(doDia())); listaDesenhar(); }
   } catch (e) { /* segue com a última */ } finally { motosBuscar.b = false; }
 }
 function motosDesenhar() {
@@ -372,7 +377,7 @@ function numeros(l) { const n = {}, c = {}; l.forEach((o) => { const t = tecDe(o
 function mapaDesenhar(l, num) {
   if (!mapa) return; const v = {}, pts = [];
   l.forEach((o) => {
-    const g = posDe(o); if (!g) return;
+    const g = posDe(o); if (!g || feita(o)) return; /* v11: concluída sai do mapa (continua na lista) */
     v[o.id] = 1; pts.push([g.lat, g.lng]);
     const ic = L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17], html: '<div class="pino' + (feita(o) ? ' feita' : '') + '"><div class="b" style="background:' + corTipo(o.tipo) + '">' + (feita(o) ? '✓' : num[o.id]) + '</div><i class="tipo" title="Técnico" style="background:' + corTec(o.tecnico) + '"></i>' + (g.fonte === 'veiculo' ? '<span class="vivo">📡</span>' : '') + '<div class="rot">' + (o.hora ? o.hora + ' · ' : '') + esc(primeiro(o.nome)) + (g.fonte === 'veiculo' && g.online !== undefined ? ' ' + (g.online ? (g.kmh >= 5 ? '🔵' : '🟢') : '⚫') : '') + '</div></div>' });
     if (!marc[o.id]) { marc[o.id] = L.marker([g.lat, g.lng], { icon: ic }).addTo(mapa); marc[o.id].on('click', () => setTimeout(() => detAbrir(o.id), 0)); }
@@ -392,11 +397,21 @@ async function ruaBuscar(k, pts) {
   catch (e) { setTimeout(() => { if (linhaCache[k] === null) delete linhaCache[k]; }, 60000); }
   finally { clearTimeout(t); }
 }
+/* ponto de saída = moto do técnico; só muda quando a moto anda mais de 300 m (evita refazer a rota a cada 10 s) */
+const ancoras = {};
+function ancoraMoto(t) {
+  if (dia !== hojeSP()) return null;
+  const mo = motos.find((m) => m.tecnico === t); if (!mo) { delete ancoras[t]; return null; }
+  const p = [mo.pos.lat, mo.pos.lon], a = ancoras[t];
+  if (!a || dist(a, p) > 0.3) ancoras[t] = p;
+  return ancoras[t];
+}
 function linhasDesenhar(l) {
   const v = {}, grupos = {};
-  l.forEach((o) => { const g = posDe(o); if (g && o.tecnico) (grupos[o.tecnico] = grupos[o.tecnico] || []).push([g.lat, g.lng]); });
+  l.forEach((o) => { const g = posDe(o); if (g && o.tecnico && !feita(o)) (grupos[o.tecnico] = grupos[o.tecnico] || []).push([g.lat, g.lng]); });
   Object.keys(grupos).forEach((t) => {
-    const pts = grupos[t]; if (pts.length < 2) return; v[t] = 1;
+    const pts = grupos[t].slice(), ap = ancoraMoto(t); if (ap) pts.unshift(ap); /* v11: a rota sai da moto do técnico (só hoje) */
+    if (pts.length < 2) return; v[t] = 1;
     const k = pts.map((p) => p[0].toFixed(4) + ',' + p[1].toFixed(4)).join(';'), rua = linhaCache[k];
     if (rua === undefined) ruaBuscar(k, pts);
     const est = { color: corTec(t), weight: 5, opacity: .8, dashArray: rua ? null : '8 10', interactive: false };
@@ -427,7 +442,7 @@ async function transCalcular(tec) {
 function desenhar() {
   const l = doDia(), vis = visiveis(l), num = numeros(l);
   const fe = l.filter(feita).length;
-  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v10';
+  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v11';
   $('d-txt').textContent = diaTxt(dia); $('d-hoje').style.display = dia === hojeSP() ? 'none' : '';
   const cont = {}; l.forEach((o) => { cont[tecDe(o)] = (cont[tecDe(o)] || 0) + 1; });
   const nomes = TECNICOS.filter((t) => cont[t]).concat(Object.keys(cont).filter((t) => t !== '-' && !TECNICOS.includes(t))).concat(cont['-'] ? ['-'] : []);
@@ -585,7 +600,21 @@ $('cal-ant').onclick = () => calMudar(-1); $('cal-prox').onclick = () => calMuda
 $('cal-fechar').onclick = () => $('cal').classList.remove('on');
 $('cal').addEventListener('click', (ev) => { const b = ev.target.closest('[data-d]'); if (b) { $('cal').classList.remove('on'); mudarDia(b.dataset.d); } else if (ev.target === $('cal')) $('cal').classList.remove('on'); });
 $('hd-atualizar').onclick = () => { enquadrar = true; geoBuscar(doDia(), true); motosBuscar(); desenhar(); toast('Atualizado.'); };
-$('pn-fechar').onclick = () => { const f = $('painel').classList.toggle('fechado'); $('pn-fechar').textContent = f ? '▲' : '▼'; setTimeout(() => { if (mapa) mapa.invalidateSize(); }, 80); };
+function listaAbrir(ab) {
+  $('painel').classList.toggle('fechado', !ab); document.querySelector('main').classList.toggle('lista-fechada', !ab);
+  try { localStorage.setItem('rotas_lista', ab ? '1' : '0'); } catch (e) {}
+  setTimeout(() => { if (mapa) mapa.invalidateSize(); }, 80);
+}
+function telaCheia(on) {
+  $('app').classList.toggle('cheio', on); $('bt-cheio').textContent = on ? '⤡' : '⤢';
+  $('bt-cheio').title = on ? 'Mostrar as barras de cima' : 'Esconder as barras de cima e aumentar o mapa';
+  try { localStorage.setItem('rotas_cheio', on ? '1' : '0'); } catch (e) {}
+  setTimeout(() => { if (mapa) mapa.invalidateSize(); }, 80);
+}
+$('pn-fechar').onclick = () => listaAbrir(false);
+$('abrir-lista').onclick = () => listaAbrir(true);
+$('bt-cheio').onclick = () => telaCheia(!$('app').classList.contains('cheio'));
+try { if (localStorage.getItem('rotas_lista') === '0') listaAbrir(false); if (localStorage.getItem('rotas_cheio') === '1') telaCheia(true); } catch (e) {}
 
 /* v10 (dono): 📍 Ponto = abre o Google Maps só com o ponto marcado (sem traçar rota); moto do técnico também tem card */
 const pontoUrl = (lat, lng) => 'https://www.google.com/maps/search/?api=1&query=' + Number(lat).toFixed(6) + ',' + Number(lng).toFixed(6);
