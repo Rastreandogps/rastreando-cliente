@@ -61,6 +61,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 .grp small{font-weight:600;color:#64748b;flex:1}
 .grp button{border:0;border-radius:8px;padding:6px 9px;font-weight:800;font-size:.76rem;background:#ecfdf5;color:#047857}
 .grp button:disabled{opacity:.6}
+.grp button.sug{background:#ede9fe;color:#5b21b6}
 .moto{font-size:.78rem;color:#475569;margin:0 0 4px 20px}
 .it{display:flex;gap:9px;align-items:flex-start;padding:8px 6px;border-radius:10px;border:1px solid #e2e8f0;margin:4px 0;background:#fff;width:100%;text-align:left}
 .it.feita{opacity:.55}
@@ -113,7 +114,7 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 .simbar{display:flex;gap:6px;align-items:center;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:7px 8px;margin:4px 0;font-size:.78rem;font-weight:700;color:#92400e}
 .simbar span{flex:1}.simbar button{border:0;border-radius:8px;padding:8px 10px;font-weight:800;font-size:.78rem}
 .simbar .sv{background:#1e3a8a;color:#fff}.simbar .df{background:#fff;color:#475569;border:1px solid #cbd5e1}
-#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:.88rem;font-weight:700;z-index:9999;display:none;max-width:90%}
+#toast{position:fixed;left:50%;bottom:22px;text-align:center;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:.88rem;font-weight:700;z-index:9999;display:none;max-width:90%}
 @media (min-width:900px){
   main{flex-direction:row-reverse}
   #painel{max-height:none;width:400px;border-top:0;border-right:1px solid #cbd5e1}
@@ -164,7 +165,7 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-15-v5-rotas';
+const VERSAO = '2026-12-15-v6-rotas';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const URL_DESB = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/rastreamentoDesbloqueio';
 const APP_TEC = 'https://rastreandogps.github.io/rastreando-scanner/app_tecnico.html';
@@ -200,7 +201,7 @@ const hm = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { timeZone: 'America
 function dist(a, b) { const R = 6371, r = Math.PI / 180, dl = (b[0]-a[0])*r, dn = (b[1]-a[1])*r, x = Math.sin(dl/2)**2 + Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2; return 2 * R * Math.asin(Math.sqrt(x)); }
 const kmTxt = (k) => (Math.round(k * 10) / 10).toFixed(1).replace('.', ',') + ' km';
 const durTxt = (m) => m >= 60 ? Math.floor(m / 60) + 'h' + p2(m % 60) : m + ' min';
-function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { e.style.display = 'none'; }, 3400); }
+function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { e.style.display = 'none'; }, t.length > 60 ? 7000 : 3400); }
 
 let todas = [], dia = hojeSP(), filtro = 'todos', geo = {}, geoPedindo = false, motos = [], trans = {}, transPedindo = {};
 let mapa = null, marc = {}, marcMotos = {}, linhas = {}, linhaCache = {}, enquadrar = true, unsub = null, timerMotos = null, db = null;
@@ -413,7 +414,7 @@ async function transCalcular(tec) {
 function desenhar() {
   const l = doDia(), vis = visiveis(l), num = numeros(l);
   const fe = l.filter(feita).length;
-  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v5';
+  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v6';
   $('d-txt').textContent = diaTxt(dia); $('d-hoje').style.display = dia === hojeSP() ? 'none' : '';
   const cont = {}; l.forEach((o) => { cont[tecDe(o)] = (cont[tecDe(o)] || 0) + 1; });
   const nomes = TECNICOS.filter((t) => cont[t]).concat(Object.keys(cont).filter((t) => t !== '-' && !TECNICOS.includes(t))).concat(cont['-'] ? ['-'] : []);
@@ -444,6 +445,7 @@ function listaDesenhar() {
     const prox = pend.find((o) => posDe(o)), pm = prox && mo ? dist([mo.pos.lat, mo.pos.lon], [posDe(prox).lat, posDe(prox).lng]) : null;
     const comLocal = loc.length;
     return '<div class="grp"><i style="background:' + corTec(t) + '"></i>' + (t === '-' ? 'Sem técnico' : esc(t)) + '<small>' + g.length + ' OS' + (g.length - pend.length ? ' · ' + (g.length - pend.length) + ' ✓' : '') + (completo ? ' · na rua ' + durTxt(tot) + ' · ' + kmTxt(km) : '') + '</small>' +
+      (t !== '-' && pend.filter((o) => posDe(o)).length > 2 ? '<button class="sug" data-sug="' + esc(t) + '" title="Põe as OS na ordem do caminho mais curto">✨ Rota sugerida</button>' : '') +
       (t !== '-' && comLocal > 1 && !completo ? '<button data-trans="' + esc(t) + '"' + (transPedindo[t] ? ' disabled' : '') + '>' + (transPedindo[t] ? 'Calculando…' : '🚦 Trânsito') + '</button>' : '') + '</div>' +
       (sim[dia + '|' + t] ? '<div class="simbar"><span>✋ Ordem mudada só aqui na tela.</span><button class="df" data-desf="' + esc(t) + '">Desfazer</button>' + (t !== '-' ? '<button class="sv" data-salvar="' + esc(t) + '">💾 Salvar esta ordem</button>' : '') + '</div>' : '') +
       (mo ? '<div class="moto">🏍 ' + (mo.online ? (mo.pos.kmh >= 5 ? 'andando a ' + mo.pos.kmh + ' km/h' : 'parada') : 'sem conexão') + (pm != null ? ' · a ' + kmTxt(pm) + ' de ' + esc(primeiro(prox.nome)) + ' (linha reta)' : '') + '</div>' : '') +
@@ -485,6 +487,29 @@ function arrFim() {
   desenhar();
 }
 window.addEventListener('pointerup', arrFim); window.addEventListener('pointercancel', arrFim);
+/* ---------- v6 (dono): ✨ Rota sugerida — a ordem do caminho mais curto (só simula; grava no Salvar esta ordem) ----------
+   Parte da moto do técnico (se for hoje); OS concluídas ficam na frente; OS com HORA marcada continuam na ordem dos horários;
+   OS sem ponto no mapa vão para o fim. A conta é pela distância em linha reta; o tempo real sai no 🚦 Trânsito. */
+function rotaSugerir(tec) {
+  const g = doDia().filter((o) => tecDe(o) === tec), feitas = g.filter(feita), pend = g.filter((o) => !feita(o)), loc = pend.filter((o) => posDe(o)), semP = pend.filter((o) => !posDe(o)), n = loc.length;
+  if (n < 3) { toast('Precisa de pelo menos 3 OS abertas com ponto no mapa.'); return; }
+  const P = loc.map((o) => { const p = posDe(o); return [p.lat, p.lng]; }), D = P.map((a) => P.map((b) => dist(a, b)));
+  const mo = dia === hojeSP() ? motos.find((m) => m.tecnico === tec) : null, S = P.map((p) => mo ? dist([mo.pos.lat, mo.pos.lon], p) : 0), hr = loc.map((o) => o.hora || '');
+  const custo = (sq) => sq.reduce((t, j, i) => t + (i ? D[sq[i - 1]][j] : S[j]), 0), atual = custo(loc.map((_, i) => i));
+  const usado = new Array(n).fill(false), seq = []; let melhor = Infinity, melhorSeq = null, nos = 0;
+  const pode = (j) => { if (!hr[j]) return true; for (let k = 0; k < n; k++) if (!usado[k] && k !== j && hr[k] && hr[k] < hr[j]) return false; return true; };
+  (function busca(ult, c) {
+    if (c >= melhor || nos > 300000) return; if (seq.length === n) { melhor = c; melhorSeq = seq.slice(); return; } nos++;
+    const cand = []; for (let j = 0; j < n; j++) if (!usado[j] && pode(j)) cand.push([j, ult < 0 ? S[j] : D[ult][j]]);
+    cand.sort((a, b) => a[1] - b[1]);
+    for (const x of cand) { usado[x[0]] = true; seq.push(x[0]); busca(x[0], c + x[1]); seq.pop(); usado[x[0]] = false; }
+  })(-1, 0);
+  if (!melhorSeq || melhor >= atual - 0.3) { toast('A ordem atual já é a mais curta ✅'); return; }
+  sim[dia + '|' + tec] = feitas.map((o) => o.id).concat(melhorSeq.map((j) => loc[j].id), semP.map((o) => o.id));
+  desenhar();
+  toast('Rota sugerida: de ' + kmTxt(atual) + ' para ' + kmTxt(melhor) + ' (linha reta)' + (mo ? ', saindo da moto' : '') + '. Toque em Salvar para gravar.');
+  if (filtro === 'todos') transCalcular(tec);
+}
 async function ordemSalvar(tec) {
   const g = doDia().filter((o) => tecDe(o) === tec); if (!g.length || !sim[dia + '|' + tec]) return;
   if (!confirm('Gravar esta ordem para ' + tec + ' (' + diaTxt(dia) + ')?\nEla muda também no APP Técnico.\n\n' + g.map((o, i) => (i + 1) + 'º ' + o.nome).join('\n'))) return;
@@ -503,6 +528,7 @@ function planilha(payload, tent) {
 }
 $('lista').addEventListener('click', (ev) => {
   if (Date.now() - arrClique < 350) return; // soltou o arrasto: não abre o balão
+  const sg = ev.target.closest('[data-sug]'); if (sg) { rotaSugerir(sg.dataset.sug); return; }
   const sv = ev.target.closest('[data-salvar]'); if (sv) { ordemSalvar(sv.dataset.salvar); return; }
   const df = ev.target.closest('[data-desf]'); if (df) { delete sim[dia + '|' + df.dataset.desf]; desenhar(); return; }
   const t = ev.target.closest('[data-trans]'); if (t) { transCalcular(t.dataset.trans); return; }
