@@ -160,7 +160,11 @@ main{flex:1;min-height:0;position:relative}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-13-v23-mapa-agendados';
+/* 16/12/2026 (dono): no computador o botão WhatsApp abre o aplicativo do WhatsApp (whatsapp://), não o WhatsApp Web. No celular continua wa.me. */
+const ZAP_CEL = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+function zapUrl(t) { return ZAP_CEL ? 'https://wa.me/55' + t : 'whatsapp://send?phone=55' + t; }
+
+const VERSAO = '2026-12-16-v24-whatsapp-app';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const ICV = 'https://gps.rastreandogpsbr.com.br/icv/';
 const LINK_PAG = 'https://app.rastreandogpsbr.com.br/regularizar.html'; // v10 (dono): vai só o link, sem texto
@@ -282,7 +286,7 @@ function acoes(it, m) {
   const t = tel(it.telefone), eu = D.admin ? 'Mateus' : D.tecnico, souEu = it.indo && it.indo.tecnico === eu;
   return '<div class="acts">' +
     (m.tipo !== 'sem' ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + m.lat + ',' + m.lng + '">🧭 Rota</a>' : '') +
-    (t.length >= 10 ? '<a class="zap" target="_blank" rel="noopener" onclick="contato(\'' + esc(it.id) + '\')" href="https://wa.me/55' + t + '">WhatsApp</a><a class="pag" target="_blank" rel="noopener" onclick="contato(\'' + esc(it.id) + '\',\'link\')" href="https://wa.me/55' + t + '?text=' + encodeURIComponent(LINK_PAG) + '">💳 Link de pagamento</a>' : '') +
+    (t.length >= 10 ? '<a class="zap"' + (ZAP_CEL ? ' target="_blank" rel="noopener"' : '') + ' onclick="contato(\'' + esc(it.id) + '\')" href="' + zapUrl(t) + '">WhatsApp</a><a class="pag"' + (ZAP_CEL ? ' target="_blank" rel="noopener"' : '') + ' onclick="contato(\'' + esc(it.id) + '\',\'link\')" href="' + zapUrl(t) + (ZAP_CEL ? '?' : '&') + 'text=' + encodeURIComponent(LINK_PAG) + '">💳 Link de pagamento</a>' : '') +
     '<button class="cam" onclick="prAbrir(\'' + esc(it.id) + '\')">📷 Print da conversa' + (it.prints ? ' (' + it.prints + ')' : '') + '</button>' +
     '<button class="ag" onclick="agAbrir(\'' + esc(it.id) + '\')">📅 ' + (it.agenda ? 'Mudar horário' : 'Cliente marcou horário') + '</button>' +
     (D.admin && it.agenda && !it.feito ? '<button class="ag" style="flex-basis:100%;background:#5b21b6;color:#fff" onclick="osAbrir(\'' + esc(it.id) + '\')">📋 ' + (it.osTec ? 'Mudar a OS de técnico' : 'Criar OS para o técnico') + '</button>' : '') +
