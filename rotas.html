@@ -117,6 +117,8 @@ main.lista-fechada #abrir-lista{display:block}
 .raiox .rb button.on{background:#c2410c;border-color:#c2410c;color:#fff}
 .raiox .rb button.tira{color:#b91c1c;border-color:#fecaca}
 .raiox .rs{font-size:.74rem;color:#475569;margin-top:6px;line-height:1.35}
+.raiox .rtec{width:100%;min-height:42px;margin-top:8px;border:1.5px solid #cbd5e1;background:#fff;color:#1e3a8a;border-radius:8px;font-size:.78rem;font-weight:700;cursor:pointer}
+.raiox .rtec.on{background:#166534;border-color:#166534;color:#fff}
 .popd h3{margin:0 18px 2px 0;font-size:.95rem}
 .popd .sub{margin:0 0 2px}
 .popd .ln{padding:4px 0;border-bottom:1px solid #f1f5f9;font-size:.8rem}
@@ -187,7 +189,7 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-22-v13-raio';
+const VERSAO = '2026-12-22-v14-raio-tecnico';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const URL_DESB = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/rastreamentoDesbloqueio';
 const APP_TEC = 'https://rastreandogps.github.io/rastreando-scanner/app_tecnico.html';
@@ -345,11 +347,11 @@ function livreBuscar(e) { if (geoLivre[e] !== undefined) return; geoLivre[e] = n
    Toque no número da OS e escolha um raio. Quando a moto do técnico daquela OS entra no raio, o servidor avisa no Telegram
    (rastreamento-tec-raio.js, Publicação 340). Vale no dia da OS; trocar o raio arma o aviso de novo. */
 const RAIOS_OPC = [500, 1000, 2000, 3000];
-let raios = {}, circ = {}, raiosSemMoto = [];
+let raios = {}, circ = {}, raiosSemMoto = [], raiosSemTg = [];
 const raioTxt = (m) => (m >= 1000 ? String(Math.round(m / 100) / 10).replace('.', ',') + ' km' : m + ' m');
 async function raiosBuscar() {
   if (!auth.currentUser || raiosBuscar.b) return; raiosBuscar.b = true;
-  try { const r = await srv({ acao: 'raio_lista' }); raios = {}; (r.raios || []).forEach((x) => { raios[x.id] = x; }); raiosSemMoto = r.semMoto || []; raiosDesenhar(); } catch (e) { /* segue com o que tem */ }
+  try { const r = await srv({ acao: 'raio_lista' }); raios = {}; (r.raios || []).forEach((x) => { raios[x.id] = x; }); raiosSemMoto = r.semMoto || []; raiosSemTg = r.semTelegram || []; raiosDesenhar(); } catch (e) { /* segue com o que tem */ }
   raiosBuscar.b = false;
 }
 function raiosDesenhar() {
@@ -368,7 +370,10 @@ function raioHtml(o, g) {
     RAIOS_OPC.map((m) => '<button type="button" class="' + (x && x.raioM === m ? 'on' : '') + '" data-raio="' + esc(o.id) + '" data-m="' + m + '">' + raioTxt(m) + '</button>').join('') +
     (x ? '<button type="button" class="tira" data-raio="' + esc(o.id) + '" data-m="0">Tirar</button>' : '') + '</div>' +
     (x ? '<div class="rs">' + (x.avisadoMs ? '✅ Avisado às ' + hm(x.avisadoMs) + ' (estava a ' + raioTxt(x.distM || 0) + '). Toque num raio para armar de novo.' : 'Raio de ' + raioTxt(x.raioM) + ' armado. Aviso uma vez só.') +
-      (raiosSemMoto.includes(tec) ? '<br>⚠️ ' + esc(tec) + ' está sem rastreador vinculado: o aviso não tem como sair.' : '') + '</div>' : '') + '</div>';
+      (raiosSemMoto.includes(tec) ? '<br>⚠️ ' + esc(tec) + ' está sem rastreador vinculado: o aviso não tem como sair.' : '') + '</div>' +
+      /* v14 (dono): avisar também o técnico da OS ("tem uma OS perto de você" + APP Técnico), pelo robô do técnico no Telegram */
+      '<button type="button" class="rtec' + (x.avisarTecnico ? ' on' : '') + '" data-raiotec="' + esc(o.id) + '" data-on="' + (x.avisarTecnico ? '0' : '1') + '">📲 Avisar também o ' + esc(primeiro(tec)) + ': ' + (x.avisarTecnico ? 'LIGADO' : 'desligado') + '</button>' +
+      (x.avisarTecnico && raiosSemTg.includes(tec) ? '<div class="rs">⚠️ ' + esc(tec) + ' não está no robô do técnico (Telegram): ele não vai receber.</div>' : '') : '') + '</div>';
 }
 async function raioMudar(id, m) {
   const o = todas.find((x) => x.id === id); if (!o) return;
@@ -376,14 +381,21 @@ async function raioMudar(id, m) {
   try {
     if (!m) { await srv({ acao: 'raio_del', id }); delete raios[id]; toast('Raio tirado.'); }
     else {
-      const r = await srv({ acao: 'raio_set', id, lat: g.lat, lon: g.lng, raioM: m, tecnico: tecDe(o), nome: o.nome || '', endereco: ehVivo(o.endereco) ? '' : (o.endereco || ''), fone: telDe(o.telefone), dia: o.data });
+      const r = await srv({ acao: 'raio_set', id, lat: g.lat, lon: g.lng, raioM: m, tecnico: tecDe(o), nome: o.nome || '', endereco: ehVivo(o.endereco) ? '' : (o.endereco || ''), dia: o.data, avisarTecnico: !!(raios[id] && raios[id].avisarTecnico) });
       raios[id] = r; if (r.temMoto === false && !raiosSemMoto.includes(r.tecnico)) raiosSemMoto.push(r.tecnico);
       toast(r.temMoto === false ? 'Raio marcado, mas ' + r.tecnico + ' está sem rastreador vinculado: o aviso não sai.' : 'Raio de ' + raioTxt(m) + ' armado. O Telegram avisa quando ' + primeiro(r.tecnico) + ' entrar.');
     }
   } catch (e) { toast(e.message || 'Não consegui salvar o raio.'); return; }
   raiosDesenhar(); detAbrir(id);
 }
-document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-raio]'); if (!b) return; ev.preventDefault(); b.disabled = true; raioMudar(b.dataset.raio, Number(b.dataset.m) || 0); });
+async function raioTec(id, ligar) {
+  try { const r = await srv({ acao: 'raio_tec', id, ligar }); raios[id] = r; if (r.temTelegram === false && !raiosSemTg.includes(r.tecnico)) raiosSemTg.push(r.tecnico);
+    toast(!ligar ? 'Só você recebe o aviso.' : r.temTelegram === false ? r.tecnico + ' não está no robô do técnico (Telegram): ele não vai receber.' : primeiro(r.tecnico) + ' também vai ser avisado, pelo robô do técnico.'); }
+  catch (e) { toast(e.message || 'Não consegui salvar.'); return; }
+  detAbrir(id);
+}
+document.addEventListener('click', (ev) => { const t = ev.target.closest('[data-raiotec]'); if (t) { ev.preventDefault(); t.disabled = true; raioTec(t.dataset.raiotec, t.dataset.on === '1'); return; }
+  const b = ev.target.closest('[data-raio]'); if (!b) return; ev.preventDefault(); b.disabled = true; raioMudar(b.dataset.raio, Number(b.dataset.m) || 0); });
 
 /* ---------- motos dos técnicos (ao vivo) ---------- */
 async function motosBuscar() {
@@ -495,7 +507,7 @@ async function transCalcular(tec) {
 function desenhar() {
   const l = doDia(), vis = visiveis(l), num = numeros(l);
   const fe = l.filter(feita).length;
-  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v13';
+  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v14';
   $('d-txt').textContent = diaTxt(dia); $('d-hoje').style.display = dia === hojeSP() ? 'none' : '';
   const cont = {}; l.forEach((o) => { cont[tecDe(o)] = (cont[tecDe(o)] || 0) + 1; });
   const nomes = TECNICOS.filter((t) => cont[t]).concat(Object.keys(cont).filter((t) => t !== '-' && !TECNICOS.includes(t))).concat(cont['-'] ? ['-'] : []);
