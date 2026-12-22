@@ -310,11 +310,15 @@ footer[hidden]{display:none}
       if (r.login) {
         var c = el('div', 'acesso', '<div class="k">Seu login</div><div class="v"></div><div class="k">A senha é a que você já usa. Por segurança, ela não aparece aqui.</div>');
         c.querySelector('.v').textContent = r.login; wrap.appendChild(c);
-        ops([
-          { t: r.plataforma === 'nova' ? 'Instalar o aplicativo' : 'Baixar o aplicativo e ver como usar', cls: 'pri', href: r.link, fn: function () { ev('link_instalar'); } },
+        var li = function () { ev('link_instalar'); }, ap = r.apps;
+        ops((ap ? [ // cada plataforma antiga tem o seu aplicativo
+          { t: 'Baixar para Android', cls: 'pri', href: ap.android, fn: li },
+          { t: 'Baixar para iPhone', cls: 'pri', href: ap.iphone, fn: li },
+          { t: 'Abrir pelo computador', cls: 'seg', href: ap.site, fn: li }
+        ] : [{ t: r.plataforma === 'nova' ? 'Instalar o aplicativo' : 'Baixar o aplicativo e ver como usar', cls: 'pri', href: r.link, fn: li }]).concat([
           { t: 'Não lembro a senha', cls: 'seg', fn: function () { eu('Não lembro a senha'); chamar('senha'); } },
           { t: 'Voltar ao menu', cls: 'leve', fn: function () { menu(); } }
-        ]);
+        ]));
       } else {
         bot(r.encerrado ? 'O seu acesso ao aplicativo está desativado no momento.' : 'Não encontrei o seu acesso automaticamente.');
         ops([{ t: 'Falar com o Mateus', cls: 'pri', fn: function () { eu('Falar com o Mateus'); chamar('senha'); } }, { t: 'Voltar ao menu', cls: 'leve', fn: function () { menu(); } }]);
