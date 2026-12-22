@@ -189,7 +189,7 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-const VERSAO = '2026-12-22-v15-raio-2x';
+const VERSAO = '2026-12-22-v16-raio-some';
 const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
 const URL_DESB = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/rastreamentoDesbloqueio';
 const APP_TEC = 'https://rastreandogps.github.io/rastreando-scanner/app_tecnico.html';
@@ -369,7 +369,7 @@ function raioHtml(o, g) {
   return '<div class="raiox"><div class="rt">🔔 Avisar no Telegram quando ' + esc(primeiro(tec)) + ' chegar perto</div><div class="rb">' +
     RAIOS_OPC.map((m) => '<button type="button" class="' + (x && x.raioM === m ? 'on' : '') + '" data-raio="' + esc(o.id) + '" data-m="' + m + '">' + raioTxt(m) + '</button>').join('') +
     (x ? '<button type="button" class="tira" data-raio="' + esc(o.id) + '" data-m="0">Tirar</button>' : '') + '</div>' +
-    (x ? '<div class="rs">' + (x.avisadoMs ? '✅ Aviso ' + (x.avisos || 1) + ' de 2 às ' + hm(x.avisadoMs) + ' (estava a ' + raioTxt(x.distM || 0) + '). ' + ((x.avisos || 1) < 2 ? 'Avisa mais uma vez se ele sair e voltar.' : 'Toque num raio para armar de novo.') : 'Raio de ' + raioTxt(x.raioM) + ' armado. Avisa ao entrar e, se ele sair e voltar, mais uma vez.') +
+    (x ? '<div class="rs">' + (x.avisadoMs ? '✅ Aviso ' + (x.avisos || 1) + ' de 2 às ' + hm(x.avisadoMs) + ' (estava a ' + raioTxt(x.distM || 0) + '). ' + ((x.avisos || 1) < 2 ? 'Avisa mais uma vez se ele sair e voltar, e a cerca some.' : 'Toque num raio para armar de novo.') : 'Raio de ' + raioTxt(x.raioM) + ' armado. Avisa ao entrar e, se ele sair e voltar, mais uma vez. Depois some.') +
       (raiosSemMoto.includes(tec) ? '<br>⚠️ ' + esc(tec) + ' está sem rastreador vinculado: o aviso não tem como sair.' : '') + '</div>' +
       /* v14 (dono): avisar também o técnico da OS ("tem uma OS perto de você" + APP Técnico), pelo robô do técnico no Telegram */
       '<button type="button" class="rtec' + (x.avisarTecnico ? ' on' : '') + '" data-raiotec="' + esc(o.id) + '" data-on="' + (x.avisarTecnico ? '0' : '1') + '">📲 Avisar também o ' + esc(primeiro(tec)) + ': ' + (x.avisarTecnico ? 'LIGADO' : 'desligado') + '</button>' +
@@ -507,7 +507,7 @@ async function transCalcular(tec) {
 function desenhar() {
   const l = doDia(), vis = visiveis(l), num = numeros(l);
   const fe = l.filter(feita).length;
-  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v15';
+  $('hd-sub').textContent = l.length + ' OS' + (l.length ? ' · ' + fe + ' concluída' + (fe === 1 ? '' : 's') : '') + ' · v16';
   $('d-txt').textContent = diaTxt(dia); $('d-hoje').style.display = dia === hojeSP() ? 'none' : '';
   const cont = {}; l.forEach((o) => { cont[tecDe(o)] = (cont[tecDe(o)] || 0) + 1; });
   const nomes = TECNICOS.filter((t) => cont[t]).concat(Object.keys(cont).filter((t) => t !== '-' && !TECNICOS.includes(t))).concat(cont['-'] ? ['-'] : []);
