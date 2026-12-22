@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1B3A6B">
+<title>Conversas · Rastreando GPS</title>
+<!-- CONVERSAS DO ATENDIMENTO AUTOMÁTICO (22/12/2026, dono) — v1
+     Só o administrador (login do APP Técnico). O dono vê as conversas de atendimento.html ao vivo,
+     assume, responde, devolve ao automático ou encerra.
+     Servidor: callable "remocoesAdmin", ações atd_adm_* (rastreamento-atendimento.js, Publicação 339). -->
+<style>
+:root{--navy:#1B3A6B;--navy2:#2451A0;--green:#007A55;--bg:#EEF2F7;--text:#1A2035;--text2:#4A5568;--border:#C9D5E8;--danger:#B42323}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+button{font-family:inherit;cursor:pointer}
+#login{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--navy)}
+.lbox{background:#fff;border-radius:18px;padding:24px 20px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px}
+.lbox h1{margin:0;font-size:22px;color:var(--navy)}.lbox p{margin:0;font-size:14px;color:var(--text2)}
+.lbox input{height:50px;border:1.5px solid var(--border);border-radius:12px;padding:0 14px;font-size:16px}
+.bt{height:50px;border:0;border-radius:12px;background:var(--green);color:#fff;font-size:17px;font-weight:700}
+.erro{color:var(--danger);font-size:14px;min-height:18px}
+#app{display:none;flex-direction:column;height:100dvh}
+header{background:var(--navy);color:#fff;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
+header h1{margin:0;font-size:17px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .sub{font-size:12.5px;color:#CFE0F5;font-weight:400;display:block}
+header button{min-height:44px;min-width:44px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:10px;font-size:14px;font-weight:600;padding:0 12px}
+#lista,#conv{flex:1;overflow-y:auto;padding:12px}
+#conv{display:none;flex-direction:column;padding:0}
+.vazio{text-align:center;color:var(--text2);padding:40px 16px;font-size:15px;line-height:1.5}
+.card{width:100%;text-align:left;display:flex;flex-direction:column;gap:6px;background:#fff;border:2px solid #E2E8F0;border-radius:14px;padding:12px 14px;margin-bottom:10px;color:var(--text)}
+.card.urg{border-color:#E03131}.card.cham{border-color:#E07B00}
+.card .l1{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card .nm{font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .hr{font-size:13px;color:var(--text2);flex:none}
+.card .ul{font-size:14px;color:var(--text2);line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tag{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:#E8EDF5;color:#2F3E5C}
+.tag.cham{background:#FDE8E8;color:#A61B1B}.tag.robo{background:#E2F4EC;color:#00603F}.tag.dono{background:#DCE7FB;color:#1B3A6B}
+.pt{width:10px;height:10px;border-radius:50%;background:#E03131;flex:none}
+.info{background:#fff;border-bottom:1px solid #E2E8F0;padding:10px 12px;font-size:14px;color:var(--text2);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.info b{color:var(--text)}
+.info a{color:#fff;background:#128C4B;border-radius:999px;padding:8px 14px;font-weight:700;text-decoration:none;font-size:14px}
+#msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:86%;padding:9px 12px;border-radius:14px;font-size:15.5px;line-height:1.42;white-space:pre-line;overflow-wrap:anywhere}
+.m small{display:block;font-size:11.5px;color:var(--text2);margin-top:3px}
+.m.c{background:#fff;align-self:flex-start;border-top-left-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.m.r{background:#E8EDF5;align-self:flex-end;border-top-right-radius:4px}
+.m.r:before{content:"Automático";display:block;font-size:11.5px;font-weight:700;color:#2F3E5C}
+.m.d{background:#DCF4EA;align-self:flex-end;border-top-right-radius:4px}
+.m.s{align-self:center;max-width:94%;background:transparent;color:var(--text2);font-size:13px;text-align:center;padding:2px 8px}
+.acoes{display:flex;gap:8px;padding:8px 12px;background:#fff;border-top:1px solid #E2E8F0}
+.acoes button{flex:1;min-height:46px;border-radius:12px;border:1.5px solid var(--navy2);background:#fff;color:var(--navy2);font-size:15px;font-weight:700}
+.acoes .pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.acoes .neg{border-color:#C9D5E8;color:var(--text2)}
+#resp{display:flex;gap:8px;padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:#fff}
+#resp textarea{flex:1;min-width:0;min-height:48px;max-height:120px;border:1.5px solid var(--border);border-radius:16px;padding:12px 14px;font:16px system-ui,sans-serif;resize:none;outline:0}
+#resp textarea:focus{border-color:var(--navy2)}
+#resp button{flex:none;width:76px;height:48px;border:0;border-radius:14px;background:var(--green);color:#fff;font-size:15px;font-weight:700}
+#resp button:disabled,.acoes button:disabled{opacity:.5}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1A2035;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;display:none;z-index:9;max-width:90%}
+</style>
+</head>
+<body>
+<div id="login"><div class="lbox">
+  <h1>Conversas</h1><p>Rastreando GPS · só para o administrador</p>
+  <label for="lg-user" style="position:absolute;left:-9999px">Login</label>
+  <input type="text" id="lg-user" placeholder="Login (admin)" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+  <label for="lg-senha" style="position:absolute;left:-9999px">Senha</label>
+  <input type="password" id="lg-senha" placeholder="Senha" autocomplete="current-password">
+  <button class="bt" id="lg-entrar">Entrar</button><div class="erro" id="lg-erro"></div>
+</div></div>
+
+<div id="app">
+  <header>
+    <button id="hd-voltar" style="display:none" aria-label="Voltar para a lista">‹ Voltar</button>
+    <h1 id="hd-tit">Conversas<span class="sub" id="hd-sub">Atendimento automático</span></h1>
+    <button id="hd-sair">Sair</button>
+  </header>
+  <div id="lista"></div>
+  <div id="conv">
+    <div class="info" id="info"></div>
+    <div id="msgs"></div>
+    <div class="acoes" id="acoes"></div>
+    <form id="resp"><label for="txt" style="position:absolute;left:-9999px">Sua resposta</label><textarea id="txt" rows="1" placeholder="Responder ao cliente…" maxlength="1200"></textarea><button type="submit" id="bt-env">Enviar</button></form>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script>
+'use strict';
+const URL_SRV = 'https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/remocoesAdmin';
+const ADMIN_EMAIL = 'admin@rastreandogpsbr.com.br';
+firebase.initializeApp({
+  apiKey: "AIzaSyCnWCqWOBgk5D4d3KmDM-XiIxEoMojRyd8",
+  authDomain: "rastreando-gps.firebaseapp.com",
+  projectId: "rastreando-gps",
+  storageBucket: "rastreando-gps.firebasestorage.app",
+  messagingSenderId: "481162335739",
+  appId: "1:481162335739:web:fe3d91aaa33749a9f3e75e"
+});
+const auth = firebase.auth();
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { e.style.display = 'none'; }, 3600); }
+const hora = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+function ha(ms, agora) { const m = Math.max(0, Math.round(((agora || Date.now()) - ms) / 60000)); if (m < 1) return 'agora'; if (m < 60) return m + ' min'; const h = Math.floor(m / 60); if (h < 24) return h + ' h'; return Math.floor(h / 24) + ' d'; }
+const ROT = { chamando: ['Chamando você', 'cham'], robo: ['Automático', 'robo'], dono: ['Com você', 'dono'], fim: ['Encerrada', ''] };
+
+async function srv(dados) {
+  const u = auth.currentUser; if (!u) throw new Error('Entre de novo.');
+  const r = await fetch(URL_SRV, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: Object.assign({ token: await u.getIdToken() }, dados) }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error((j.error && j.error.message) || 'Não consegui falar com o servidor.');
+  return j.result;
+}
+
+/* ---------- login (só o administrador) ---------- */
+$('lg-entrar').onclick = async () => {
+  let u = $('lg-user').value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/@.*$/, '').replace(/[^a-z]/g, '');
+  if (u === 'administrador' || u === 'adm' || !u) u = 'admin';
+  const s = $('lg-senha').value, b = $('lg-entrar');
+  if (!s) { $('lg-erro').textContent = 'Digite a senha.'; return; }
+  b.disabled = true; $('lg-erro').textContent = '';
+  try { await auth.signInWithEmailAndPassword(u + '@rastreandogpsbr.com.br', s); $('lg-senha').value = ''; }
+  catch (e) { $('lg-erro').textContent = 'Login ou senha não conferem.'; }
+  b.disabled = false;
+};
+$('lg-senha').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('lg-entrar').click(); });
+$('hd-sair').onclick = () => auth.signOut();
+
+let aberta = '', desde = 0, atual = null, timer = null, chamandoAntes = new Set(), primeira = true, ocupado = false;
+auth.onAuthStateChanged((u) => {
+  if (u && String(u.email || '').toLowerCase() !== ADMIN_EMAIL) { $('lg-erro').textContent = 'Esta tela é só do administrador.'; auth.signOut(); return; }
+  $('login').style.display = u ? 'none' : 'flex'; $('app').style.display = u ? 'flex' : 'none';
+  clearInterval(timer); timer = null;
+  if (u) { const h = location.hash.replace('#', ''); if (/^[A-Za-z0-9_-]{20,60}$/.test(h)) abrir(h); else mostrarLista(); timer = setInterval(tique, 4000); tique(); }
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tique(); });
+window.addEventListener('hashchange', () => { const h = location.hash.replace('#', ''); if (/^[A-Za-z0-9_-]{20,60}$/.test(h)) { if (h !== aberta) abrir(h); } else if (aberta) mostrarLista(); });
+
+async function tique() {
+  if (ocupado || document.hidden || !auth.currentUser) return; ocupado = true;
+  try { if (aberta) await lerConv(); else await lerLista(); } catch (e) { /* tenta de novo no próximo */ }
+  ocupado = false;
+}
+
+/* ---------- lista ---------- */
+function mostrarLista() {
+  aberta = ''; atual = null; desde = 0;
+  $('conv').style.display = 'none'; $('lista').style.display = 'block'; $('hd-voltar').style.display = 'none';
+  $('hd-tit').innerHTML = 'Conversas<span class="sub">Atendimento automático</span>';
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  tique();
+}
+$('hd-voltar').onclick = mostrarLista;
+async function lerLista() {
+  const r = await srv({ acao: 'atd_adm_lista' });
+  const l = r.conversas || [];
+  const peso = (c) => (c.estado === 'chamando' ? (c.urgente ? 0 : 1) : c.estado === 'dono' ? 2 : 3);
+  l.sort((a, b) => peso(a) - peso(b) || b.ultMs - a.ultMs);
+  const cham = new Set(l.filter((c) => c.estado === 'chamando').map((c) => c.id));
+  if (!primeira && [...cham].some((id) => !chamandoAntes.has(id))) { try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {} toast('Cliente chamando'); }
+  chamandoAntes = cham; primeira = false;
+  document.title = (cham.size ? '(' + cham.size + ') ' : '') + 'Conversas · Rastreando GPS';
+  if (aberta) return;
+  const box = $('lista');
+  if (!l.length) { box.innerHTML = '<div class="vazio">Nenhuma conversa nas últimas 72 horas.<br>Quando um cliente abrir o link do atendimento, ele aparece aqui.</div>'; return; }
+  box.innerHTML = l.map((c) => {
+    const [rt, rc] = ROT[c.estado] || ROT.robo;
+    return '<button class="card' + (c.estado === 'chamando' ? (c.urgente ? ' urg' : ' cham') : '') + '" data-id="' + esc(c.id) + '">' +
+      '<span class="l1"><span class="nm">' + esc(c.nome) + '</span><span class="hr">' + esc(ha(c.ultMs, r.agora)) + '</span></span>' +
+      '<span class="ul">' + esc(c.ult) + '</span>' +
+      '<span class="tags">' + (c.novo ? '<span class="pt" title="Mensagem nova"></span>' : '') + '<span class="tag ' + rc + '">' + (c.urgente && c.estado === 'chamando' ? 'URGENTE · ' : '') + esc(rt) + '</span>' + (c.verif ? '<span class="tag">Código confirmado</span>' : '<span class="tag">Sem código</span>') + '</span></button>';
+  }).join('');
+}
+$('lista').addEventListener('click', (ev) => { const b = ev.target.closest('.card'); if (b) abrir(b.dataset.id); });
+
+/* ---------- conversa ---------- */
+function abrir(id) {
+  aberta = id; desde = 0; atual = null;
+  $('lista').style.display = 'none'; $('conv').style.display = 'flex'; $('hd-voltar').style.display = '';
+  $('msgs').innerHTML = ''; $('info').innerHTML = ''; $('acoes').innerHTML = '';
+  if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
+  tique();
+}
+async function lerConv() {
+  const id = aberta;
+  const c = await srv({ acao: 'atd_adm_conv', id, desde });
+  if (id !== aberta) return;
+  pintarConv(c);
+}
+function pintarConv(c) {
+  const mudou = !atual || atual.estado !== c.estado || atual.urgente !== c.urgente;
+  atual = c;
+  const [rt] = ROT[c.estado] || ROT.robo;
+  $('hd-tit').innerHTML = esc(c.nome) + '<span class="sub">' + (c.urgente && c.estado === 'chamando' ? 'URGENTE · ' : '') + esc(rt) + (c.motivo ? ' · ' + esc(c.motivo) : '') + '</span>';
+  if (!$('info').innerHTML || mudou) {
+    const f = String(c.fone || '').replace(/\D/g, '');
+    $('info').innerHTML = (c.cpf ? '<span>CPF <b>' + esc(c.cpf) + '</b></span>' : '<span><b>Sem CPF</b></span>') +
+      '<span>' + (c.verif ? '<b>Código confirmado ✅</b>' : '<b>Código NÃO confirmado</b>') + '</span>' +
+      (c.plataforma ? '<span>Plataforma <b>' + esc(c.plataforma) + '</b></span>' : '') +
+      (f ? '<a href="https://wa.me/55' + esc(f) + '" target="_blank" rel="noopener">WhatsApp ' + esc(f.replace(/^(\d{2})(\d+)(\d{4})$/, '($1) $2-$3')) + '</a>' : '');
+    const a = $('acoes');
+    a.innerHTML = (c.estado === 'dono'
+      ? '<button data-a="devolver">Devolver ao automático</button>'
+      : '<button class="pri" data-a="assumir">Assumir a conversa</button>') +
+      (c.estado !== 'fim' ? '<button class="neg" data-a="encerrar">Encerrar</button>' : '');
+  }
+  const box = $('msgs'), noFim = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  (c.msgs || []).forEach((m) => {
+    if (m.ms <= desde) return; desde = m.ms;
+    const e = document.createElement('div'); e.className = 'm ' + (['c', 'r', 'd', 's'].includes(m.q) ? m.q : 's');
+    e.appendChild(document.createTextNode(m.t));
+    if (m.q !== 's') { const s = document.createElement('small'); s.textContent = hora(m.ms); e.appendChild(s); } else e.textContent = hora(m.ms) + ' · ' + m.t;
+    box.appendChild(e);
+  });
+  if (noFim) box.scrollTop = box.scrollHeight;
+}
+$('acoes').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('button'); if (!b || !aberta) return;
+  if (b.dataset.a === 'encerrar' && !b.dataset.ok) { b.dataset.ok = '1'; b.textContent = 'Toque de novo para encerrar'; setTimeout(() => { if (b.isConnected) { delete b.dataset.ok; b.textContent = 'Encerrar'; } }, 4000); return; }
+  b.disabled = true;
+  try { await srv({ acao: 'atd_adm_' + b.dataset.a, id: aberta }); atual = null; await lerConv(); } catch (e) { toast(e.message); b.disabled = false; }
+});
+const txt = $('txt');
+txt.addEventListener('input', () => { txt.style.height = 'auto'; txt.style.height = Math.min(120, txt.scrollHeight) + 'px'; });
+$('resp').addEventListener('submit', async (ev) => {
+  ev.preventDefault(); const v = txt.value.trim(); if (!v || !aberta) return;
+  $('bt-env').disabled = true;
+  try { await srv({ acao: 'atd_adm_responder', id: aberta, texto: v }); txt.value = ''; txt.style.height = 'auto'; atual = null; await lerConv(); $('msgs').scrollTop = $('msgs').scrollHeight; }
+  catch (e) { toast(e.message); }
+  $('bt-env').disabled = false;
+});
+</script>
+</body>
+</html>
