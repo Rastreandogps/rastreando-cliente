@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<!-- ATENDIMENTO AUTOMÁTICO (22/12/2026, dono) — v1
+<!-- ATENDIMENTO AUTOMÁTICO (22/12/2026, dono) — v2 (código pelo WhatsApp; SMS de reserva)
      Link da "mensagem de ausência" do WhatsApp. Etapa 1: botões de caminho fixo, sem IA.
      Servidor: callable "cancelamento", ações atd_* (rastreamento-atendimento.js, Publicação 339).
      O dono acompanha e assume a conversa em conversas.html. -->
@@ -222,9 +222,9 @@ footer[hidden]{display:none}
       } else {
         S.conv = r.conv; S.nome = r.nome || ''; guardar();
         if (r.semFone || r.smsFalhou) {
-          bot('Oi' + (S.nome ? ', <b>' + esc(S.nome) + '</b>' : '') + '! ' + (r.semFone ? 'Não achei um celular no seu cadastro para enviar o código.' : 'Não consegui enviar o código por SMS agora.'));
+          bot('Oi' + (S.nome ? ', <b>' + esc(S.nome) + '</b>' : '') + '! ' + (r.semFone ? 'Não achei um celular no seu cadastro para enviar o código.' : 'Não consegui enviar o código agora.'));
           S.estado = 'chamando'; ler(); modoConversa();
-        } else { bot('Oi' + (S.nome ? ', <b>' + esc(S.nome) + '</b>' : '') + '! Enviei um SMS para o número com final <b>' + esc(r.final) + '</b>.'); pedirCodigo(); }
+        } else { S.canal = r.canal || 'sms'; bot('Oi' + (S.nome ? ', <b>' + esc(S.nome) + '</b>' : '') + '! Enviei um código ' + (S.canal === 'wpp' ? 'no <b>WhatsApp</b> do' : 'por <b>SMS</b> para o') + ' número com final <b>' + esc(r.final) + '</b>.' + (S.canal === 'wpp' ? '\nEle chega como mensagem da <b>Rastreando GPS</b>, em outra conversa.' : '')); pedirCodigo(); }
       }
     } catch (e) { p.remove(); erro(e.message); ops([{ t: 'Tentar de novo', cls: 'seg', fn: pedirCpf }]); }
     btEnviar.disabled = false;
@@ -233,7 +233,7 @@ footer[hidden]{display:none}
     bot('<b>Digite aqui o código de 4 números.</b>');
     pedir({ modo: 'numeric', dica: '0000', max: 4, cod: true, auto: 'one-time-code', mascara: function (x) { return x.replace(/\D/g, '').slice(0, 4); }, fn: enviarCodigo });
     ops([
-      { t: 'Não recebi, enviar de novo', cls: 'leve', fn: reenviar },
+      { t: S.canal === 'wpp' ? 'Não recebi, enviar por SMS' : 'Não recebi, enviar de novo', cls: 'leve', fn: reenviar },
       { t: 'Esse número não é mais meu', cls: 'leve cz', fn: function () { eu('Esse número não é mais meu'); numeroAntigo(); } }
     ]);
   }
@@ -249,7 +249,7 @@ footer[hidden]{display:none}
   }
   async function reenviar(b) {
     b.disabled = true;
-    try { var r = await srv({ acao: 'atd_reenviar', conv: S.conv }); bot('Enviei de novo para o final <b>' + esc(r.final || '') + '</b>. Pode levar até 1 minuto.'); }
+    try { var r = await srv({ acao: 'atd_reenviar', conv: S.conv }); S.canal = r.canal || S.canal; bot('Enviei de novo, agora ' + (r.canal === 'wpp' ? 'no <b>WhatsApp</b>' : 'por <b>SMS</b>') + ', para o final <b>' + esc(r.final || '') + '</b>. Pode levar até 1 minuto.'); b.textContent = r.canal === 'wpp' ? 'Não recebi, enviar por SMS' : 'Não recebi, enviar de novo'; }
     catch (e) { erro(e.message); }
     setTimeout(function () { b.disabled = false; }, 20000);
   }
