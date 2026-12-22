@@ -6,7 +6,8 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1B3A6B">
 <title>Conversas · Rastreando GPS</title>
-<!-- CONVERSAS DO ATENDIMENTO AUTOMÁTICO (22/12/2026, dono) — v2 (2026-12-22-v2-whatsapp)
+<!-- CONVERSAS DO ATENDIMENTO AUTOMÁTICO (22/12/2026, dono) — v3 (2026-12-22-v3-robo)
+     v3: robô do WhatsApp — liga/desliga, Assumir e Devolver ao robô (Publicação 351).
      v2: também mostra e responde as conversas do WhatsApp próprio (21 96754-5023), ações wpp_adm_* (Publicação 349).
      Só o administrador (login do APP Técnico). O dono vê as conversas de atendimento.html ao vivo,
      assume, responde, devolve ao automático ou encerra.
@@ -53,6 +54,7 @@ header button{min-height:44px;min-width:44px;border:1px solid rgba(255,255,255,.
 .m.d{background:#DCF4EA;align-self:flex-end;border-top-right-radius:4px}
 .m.falhou{outline:2px solid #E03131}.m .nf{display:block;font-size:12.5px;font-weight:700;color:var(--danger);margin-top:3px}
 .aviso24{background:#FFF4E0;color:#7A4B00;font-size:14px;line-height:1.4;padding:10px 12px;border-top:1px solid #F2D9A6;display:none}
+.rbar{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid #E2E8F0;border-radius:14px;padding:12px 14px;margin-bottom:10px;font-size:14px;line-height:1.4;color:var(--text2)}.rbar b{display:block;font-size:15.5px;color:var(--text)}.rbar.on{border-color:#1A9E57}.rbar span{flex:1;min-width:0}.rbar button{flex:none;min-height:46px;max-width:128px;border-radius:12px;border:1.5px solid var(--navy2);background:#fff;color:var(--navy2);font-size:14px;font-weight:700;padding:0 14px}
 .m.s{align-self:center;max-width:94%;background:transparent;color:var(--text2);font-size:13px;text-align:center;padding:2px 8px}
 .acoes{display:flex;gap:8px;padding:8px 12px;background:#fff;border-top:1px solid #E2E8F0}
 .acoes button{flex:1;min-height:46px;border-radius:12px;border:1.5px solid var(--navy2);background:#fff;color:var(--navy2);font-size:15px;font-weight:700}
@@ -82,7 +84,7 @@ header button{min-height:44px;min-width:44px;border:1px solid rgba(255,255,255,.
     <h1 id="hd-tit">Conversas<span class="sub" id="hd-sub">Página de atendimento e WhatsApp</span></h1>
     <button id="hd-sair">Sair</button>
   </header>
-  <div id="lista"></div>
+  <div id="lista"><div id="robo"></div><div id="cards"></div></div>
   <div id="conv">
     <div class="info" id="info"></div>
     <div id="msgs"></div>
@@ -169,28 +171,40 @@ async function lerLista() {
   let wErro = false;
   const [r, w] = await Promise.all([srv({ acao: 'atd_adm_lista' }), srv({ acao: 'wpp_adm_lista' }).catch(() => { wErro = true; return { conversas: [] }; })]);
   const l = (r.conversas || []).concat(w.conversas || []);
-  const esperando = (c) => c.canal === 'wpp' && c.novo && c.ultQ === 'c'; // WhatsApp: cliente escreveu e você ainda não abriu
-  const peso = (c) => (c.estado === 'chamando' ? (c.urgente ? 0 : 1) : esperando(c) ? 1 : c.estado === 'dono' ? 2 : 3);
+  const esperando = (c) => c.canal === 'wpp' && (c.chamando || (c.novo && c.ultQ === 'c')); // WhatsApp: cliente escreveu e você ainda não abriu
+  const peso = (c) => (c.estado === 'chamando' || esperando(c) ? (c.urgente ? 0 : 1) : c.estado === 'dono' ? 2 : 3);
   l.sort((a, b) => peso(a) - peso(b) || b.ultMs - a.ultMs);
   const cham = new Set(l.filter((c) => c.estado === 'chamando' || esperando(c)).map((c) => c.id));
   if (!primeira && [...cham].some((id) => !chamandoAntes.has(id))) { try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {} toast('Cliente chamando'); }
   chamandoAntes = cham; primeira = false;
   document.title = (cham.size ? '(' + cham.size + ') ' : '') + 'Conversas · Rastreando GPS';
   if (aberta) return;
-  const box = $('lista');
+  pintarRobo(wErro ? null : w.robo === true);
+  const box = $('cards');
   if (!l.length) { box.innerHTML = '<div class="vazio">Nenhuma conversa recente.<br>Quando um cliente abrir o link do atendimento ou escrever no WhatsApp (21) 96754-5023, ele aparece aqui.' + (wErro ? '<br><br>Não consegui ler as conversas do WhatsApp agora.' : '') + '</div>'; return; }
   box.innerHTML = l.map((c) => {
     const [rt, rc] = ROT[c.estado] || ROT.robo;
-    if (c.canal === 'wpp') return '<button class="card' + (esperando(c) ? ' cham' : '') + '" data-id="' + esc(c.id) + '">' +
+    if (c.canal === 'wpp') return '<button class="card' + (esperando(c) ? (c.urgente ? ' urg' : ' cham') : '') + '" data-id="' + esc(c.id) + '">' +
       '<span class="l1"><span class="nm">' + esc(c.nome) + '</span><span class="hr">' + esc(ha(c.ultMs, w.agora || r.agora)) + '</span></span>' +
-      '<span class="ul">' + (c.ultQ === 'c' ? '' : 'Você: ') + esc(c.ult) + '</span>' +
-      '<span class="tags">' + (c.novo ? '<span class="pt" title="Mensagem nova"></span>' : '') + '<span class="tag wpp">WhatsApp</span><span class="tag">' + esc(foneBonito(c.fone)) + '</span>' + (c.janela ? '' : '<span class="tag">Fora das 24 h</span>') + '</span></button>';
+      '<span class="ul">' + (c.ultQ === 'c' ? '' : c.ultQ === 'r' ? 'Robô: ' : 'Você: ') + esc(c.ult) + '</span>' +
+      '<span class="tags">' + (c.novo ? '<span class="pt" title="Mensagem nova"></span>' : '') + (c.chamando ? '<span class="tag cham">' + (c.urgente ? 'URGENTE · ' : '') + esc(c.motivo || 'Chamando você') + '</span>' : c.dono ? '<span class="tag dono">Com você</span>' : '') + '<span class="tag wpp">WhatsApp</span><span class="tag">' + esc(foneBonito(c.fone)) + '</span>' + (c.janela ? '' : '<span class="tag">Fora das 24 h</span>') + '</span></button>';
     return '<button class="card' + (c.estado === 'chamando' ? (c.urgente ? ' urg' : ' cham') : '') + '" data-id="' + esc(c.id) + '">' +
       '<span class="l1"><span class="nm">' + esc(c.nome) + '</span><span class="hr">' + esc(ha(c.ultMs, r.agora)) + '</span></span>' +
       '<span class="ul">' + esc(c.ult) + '</span>' +
       '<span class="tags">' + (c.novo ? '<span class="pt" title="Mensagem nova"></span>' : '') + '<span class="tag ' + rc + '">' + (c.urgente && c.estado === 'chamando' ? 'URGENTE · ' : '') + esc(rt) + '</span>' + (c.verif ? '<span class="tag">Código confirmado</span>' : '<span class="tag">Sem código</span>') + '</span></button>';
   }).join('');
 }
+let roboPintado;
+function pintarRobo(on) {
+  if (on === roboPintado && $('robo').innerHTML) return; roboPintado = on;
+  $('robo').innerHTML = on === null ? '' : '<div class="rbar' + (on ? ' on' : '') + '"><span><b>' + (on ? '🤖 Robô ligado' : '🤖 Robô desligado') + '</b>' + (on ? 'Responde todos que escreverem no 96754-5023.' : 'Só responde o seu número, para teste.') + '</span><button data-ligar="' + (on ? '' : '1') + '">' + (on ? 'Desligar' : 'Ligar') + '</button></div>';
+}
+$('robo').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('button'); if (!b) return; ev.stopPropagation(); const ligar = b.dataset.ligar === '1';
+  if (ligar && !b.dataset.ok) { b.dataset.ok = '1'; b.textContent = 'Ligar para todos?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.ok; b.textContent = 'Ligar'; } }, 5000); return; }
+  b.disabled = true;
+  try { const x = await srv({ acao: 'wpp_adm_robo', ligar }); roboPintado = undefined; pintarRobo(x.ligado === true); toast(x.ligado ? 'Robô ligado para todos' : 'Robô desligado'); } catch (e) { toast(e.message); b.disabled = false; }
+});
 $('lista').addEventListener('click', (ev) => { const b = ev.target.closest('.card'); if (b) abrir(b.dataset.id); });
 
 /* ---------- conversa ---------- */
@@ -211,16 +225,16 @@ async function lerConv() {
   pintarConv(c);
 }
 function pintarConv(c) {
-  const mudou = !atual || atual.estado !== c.estado || atual.urgente !== c.urgente || atual.janela !== c.janela;
+  const mudou = !atual || atual.estado !== c.estado || atual.urgente !== c.urgente || atual.janela !== c.janela || atual.dono !== c.dono || atual.chamando !== c.chamando;
   atual = c;
   const [rt] = ROT[c.estado] || ROT.robo;
   if (c.canal === 'wpp') {
-    $('hd-tit').innerHTML = esc(c.nome) + '<span class="sub">WhatsApp (21) 96754-5023</span>';
+    $('hd-tit').innerHTML = esc(c.nome) + '<span class="sub">' + (c.chamando ? (c.urgente ? 'URGENTE · ' : '') + esc(c.motivo || 'Chamando você') : c.dono ? 'WhatsApp · com você' : 'WhatsApp · no automático') + '</span>';
     if (!$('info').innerHTML || mudou) {
       const f = String(c.fone || '').replace(/\D/g, '');
       $('info').innerHTML = '<span>Número <b>' + esc(foneBonito(f)) + '</b></span><span>' + (c.janela ? 'Pode responder até <b>' + esc(new Date(c.fechaMs).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + '</b>' : '<b>Fora das 24 horas</b>') + '</span>' +
         '<a href="https://wa.me/' + esc(f) + '" target="_blank" rel="noopener">Chamar pelo meu WhatsApp</a>';
-      $('acoes').innerHTML = ''; $('acoes').style.display = 'none';
+      $('acoes').style.display = ''; $('acoes').innerHTML = c.dono ? '<button data-a="devolver">Devolver ao robô</button>' : '<button class="pri" data-a="assumir">Assumir a conversa</button>';
       $('aviso24').style.display = c.janela ? 'none' : 'block'; txt.disabled = !c.janela; $('bt-env').disabled = !c.janela;
       txt.placeholder = c.janela ? 'Responder pelo WhatsApp…' : 'Fora das 24 horas';
     }
@@ -254,7 +268,7 @@ $('acoes').addEventListener('click', async (ev) => {
   const b = ev.target.closest('button'); if (!b || !aberta) return;
   if (b.dataset.a === 'encerrar' && !b.dataset.ok) { b.dataset.ok = '1'; b.textContent = 'Toque de novo para encerrar'; setTimeout(() => { if (b.isConnected) { delete b.dataset.ok; b.textContent = 'Encerrar'; } }, 4000); return; }
   b.disabled = true;
-  try { await srv({ acao: 'atd_adm_' + b.dataset.a, id: aberta }); atual = null; await lerConv(); } catch (e) { toast(e.message); b.disabled = false; }
+  try { await srv({ acao: (ehWpp(aberta) ? 'wpp_adm_' : 'atd_adm_') + b.dataset.a, id: aberta }); atual = null; await lerConv(); } catch (e) { toast(e.message); b.disabled = false; }
 });
 const txt = $('txt');
 txt.addEventListener('input', () => { txt.style.height = 'auto'; txt.style.height = Math.min(120, txt.scrollHeight) + 'px'; });
