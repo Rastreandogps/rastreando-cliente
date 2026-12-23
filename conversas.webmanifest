@@ -1,0 +1,31 @@
+{
+  "name": "Conversas — Rastreando GPS",
+  "short_name": "Conversas",
+  "description": "Conversas do atendimento da Rastreando GPS (administrador)",
+  "start_url": "conversas.html",
+  "id": "conversas.html",
+  "scope": "conversas.html",
+  "display": "standalone",
+  "background_color": "#1B3A6B",
+  "theme_color": "#1B3A6B",
+  "icons": [
+    {
+      "src": "conversas-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "conversas-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "conversas-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
