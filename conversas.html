@@ -11,7 +11,8 @@
 <link rel="icon" type="image/png" href="conversas-192.png">
 <link rel="apple-touch-icon" href="conversas-180.png">
 <meta name="apple-mobile-web-app-title" content="Conversas">
-<!-- CONVERSAS DO ATENDIMENTO AUTOMÁTICO (22/12/2026, dono) — v4 (2026-12-22-v4-audio)
+<!-- CONVERSAS DO ATENDIMENTO AUTOMÁTICO (22/12/2026, dono) — v5 (2026-12-23-v5-contatos)
+     v5: aba Contatos — agenda de leads com situação, busca, "não enviar mensagem" e baixar lista (Publicação 376).
      v4: ouvir áudio e ver foto do WhatsApp; áudio aparece também escrito (Publicação 354).
      v3: robô do WhatsApp — liga/desliga, Assumir e Devolver ao robô (Publicação 351).
      v2: também mostra e responde as conversas do WhatsApp próprio (21 96754-5023), ações wpp_adm_* (Publicação 349).
@@ -35,8 +36,23 @@ header{background:var(--navy);color:#fff;display:flex;align-items:center;gap:10p
 header h1{margin:0;font-size:17px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header .sub{font-size:12.5px;color:#CFE0F5;font-weight:400;display:block}
 header button{min-height:44px;min-width:44px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:10px;font-size:14px;font-weight:600;padding:0 12px}
-#lista,#conv{flex:1;overflow-y:auto;padding:12px}
-#conv{display:none;flex-direction:column;padding:0}
+#lista,#conv,#cont{flex:1;overflow-y:auto;padding:12px}
+#conv{display:none;flex-direction:column;padding:0}#cont{display:none}
+#abas{display:flex;gap:6px;background:#fff;border-bottom:1px solid #E2E8F0;padding:8px 12px}
+#abas button{flex:1;min-height:44px;border:0;border-radius:12px;background:#E8EDF5;color:#2F3E5C;font-size:15px;font-weight:700}
+#abas button.on{background:var(--navy);color:#fff}
+#ct-busca{width:100%;height:48px;border:1.5px solid var(--border);border-radius:14px;padding:0 14px;font-size:16px;background:#fff;color:var(--text)}
+#ct-filtros{display:flex;gap:8px;overflow-x:auto;padding:10px 0;scrollbar-width:none}#ct-filtros::-webkit-scrollbar{display:none}
+#ct-filtros button{flex:none;min-height:42px;border:1.5px solid var(--border);border-radius:999px;background:#fff;color:#2F3E5C;font-size:14px;font-weight:600;padding:0 14px}
+#ct-filtros button.on{background:var(--navy2);border-color:var(--navy2);color:#fff}
+.ctopo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;font-size:14px;color:var(--text2)}
+.ctopo button{min-height:44px;border:0;border-radius:12px;background:var(--green);color:#fff;font-size:14.5px;font-weight:700;padding:0 16px}.ctopo button:disabled{opacity:.45}
+.ct{background:#fff;border:2px solid #E2E8F0;border-radius:14px;padding:12px 14px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;max-width:760px}
+.ct .l1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.ct .nm{font-size:16.5px;font-weight:700;overflow-wrap:anywhere}.ct .hr{font-size:13px;color:var(--text2);flex:none}
+.ct .dd{font-size:14.5px;line-height:1.5;color:var(--text2);overflow-wrap:anywhere}
+.ct .bts{display:flex;gap:8px;flex-wrap:wrap}.ct .bts a,.ct .bts button{min-height:44px;display:inline-flex;align-items:center;border-radius:12px;font-size:14px;font-weight:700;padding:0 14px;text-decoration:none}
+.ct .bts a{background:#128C4B;color:#fff}.ct .bts button{border:1.5px solid var(--navy2);background:#fff;color:var(--navy2)}.ct .bts .neu{border-color:#C9D5E8;color:var(--text2)}
+.tag.agendar{background:#D9F5E3;color:#0B6B36}.tag.preco{background:#DCE7FB;color:#1B3A6B}.tag.pensar{background:#FFF0D6;color:#7A4B00}.tag.nao{background:#FDE8E8;color:#A61B1B}
 .vazio{text-align:center;color:var(--text2);padding:40px 16px;font-size:15px;line-height:1.5}
 .card{width:100%;text-align:left;display:flex;flex-direction:column;gap:6px;background:#fff;border:2px solid #E2E8F0;border-radius:14px;padding:12px 14px;margin-bottom:10px;color:var(--text)}
 .card.urg{border-color:#E03131}.card.cham{border-color:#E07B00}
@@ -91,7 +107,14 @@ header button{min-height:44px;min-width:44px;border:1px solid rgba(255,255,255,.
     <h1 id="hd-tit">Conversas<span class="sub" id="hd-sub">Página de atendimento e WhatsApp</span></h1>
     <button id="hd-sair">Sair</button>
   </header>
+  <div id="abas" role="tablist"><button role="tab" data-aba="conv" class="on" aria-selected="true">Conversas</button><button role="tab" data-aba="cont" aria-selected="false">Contatos</button></div>
   <div id="lista"><div id="robo"></div><div id="cards"></div></div>
+  <div id="cont">
+    <label for="ct-busca" style="position:absolute;left:-9999px">Buscar contato</label>
+    <input type="search" id="ct-busca" placeholder="Buscar nome, número, bairro ou veículo" autocomplete="off">
+    <div id="ct-filtros"></div><div class="ctopo"><span id="ct-qtd"></span><button id="ct-baixar">Baixar lista</button></div>
+    <div id="ct-lista"></div>
+  </div>
   <div id="conv">
     <div class="info" id="info"></div>
     <div id="msgs"></div>
@@ -161,19 +184,67 @@ window.addEventListener('hashchange', () => { const h = location.hash.replace('#
 
 async function tique() {
   if (ocupado || document.hidden || !auth.currentUser) return; ocupado = true;
-  try { if (aberta) await lerConv(); else await lerLista(); } catch (e) { /* tenta de novo no próximo */ }
+  try { if (aberta) await lerConv(); else { if (aba === 'cont' && !contatos) await lerContatos(); await lerLista(); } } catch (e) { /* tenta de novo no próximo */ }
   ocupado = false;
 }
 
 /* ---------- lista ---------- */
 function mostrarLista() {
   aberta = ''; atual = null; desde = 0;
-  $('conv').style.display = 'none'; $('lista').style.display = 'block'; $('hd-voltar').style.display = 'none';
+  $('conv').style.display = 'none'; $('hd-voltar').style.display = 'none'; mostrarAba();
   $('hd-tit').innerHTML = 'Conversas<span class="sub">Página de atendimento e WhatsApp</span>';
   if (location.hash) history.replaceState(null, '', location.pathname);
   tique();
 }
 $('hd-voltar').onclick = mostrarLista;
+
+/* ---------- contatos (agenda de leads, 23/12/2026) ---------- */
+let aba = 'conv', contatos = null, ctFiltro = 'todos', ctMais = 100;
+const SIT = { inicio: ['Só começou', ''], preco: ['Viu o preço', 'preco'], pensar: ['Vai pensar', 'pensar'], agendar: ['Quis agendar', 'agendar'], equipe: ['Foi para a equipe', 'dono'], cliente: ['Já é cliente', 'robo'], outro: ['Só conversou', ''], nao: ['Não enviar mensagem', 'nao'] };
+const sit = (c) => (c.nao ? 'nao' : c.cliente ? 'cliente' : SIT[c.etapa] ? c.etapa : 'outro');
+const semAc = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function mostrarAba() {
+  $('abas').style.display = 'flex'; $('lista').style.display = aba === 'conv' ? 'block' : 'none'; $('cont').style.display = aba === 'cont' ? 'block' : 'none';
+  $('abas').querySelectorAll('button').forEach((b) => { const on = b.dataset.aba === aba; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+}
+$('abas').addEventListener('click', async (ev) => { const b = ev.target.closest('button'); if (!b) return; aba = b.dataset.aba; mostrarAba(); if (aba === 'cont') { ctMais = 100; if (!contatos) $('ct-lista').innerHTML = '<div class="vazio">Carregando…</div>'; try { await lerContatos(); } catch (e) { toast(e.message); if (!contatos) $('ct-lista').innerHTML = '<div class="vazio">Não consegui carregar os contatos agora.</div>'; } } else tique(); });
+async function lerContatos() { const r = await srv({ acao: 'wpp_adm_contatos' }); contatos = r.contatos || []; contatos.cheio = r.cheio === true; pintarContatos(); }
+function ctVisiveis() {
+  const q = semAc($('ct-busca').value).trim(), qn = q.replace(/\D/g, '');
+  return contatos.filter((c) => (ctFiltro === 'todos' || sit(c) === ctFiltro) && (!q || semAc([c.nome, c.bairro, c.veiculo].join(' ')).includes(q) || (qn.length >= 3 && c.fone.includes(qn))));
+}
+const ctBaixaveis = (l) => l.filter((c) => !c.nao && !c.teste && (!c.cliente || ctFiltro === 'cliente')); /* quem pediu para não receber nunca sai; cliente só sai no filtro dele */
+function pintarContatos() {
+  if (!contatos) return;
+  const n = {}; contatos.forEach((c) => { const s = sit(c); n[s] = (n[s] || 0) + 1; });
+  if (ctFiltro !== 'todos' && !n[ctFiltro]) ctFiltro = 'todos';
+  $('ct-filtros').innerHTML = [['todos', 'Todos', contatos.length]].concat(['agendar', 'pensar', 'preco', 'inicio', 'equipe', 'outro', 'cliente', 'nao'].filter((k) => n[k]).map((k) => [k, SIT[k][0], n[k]])).map(([k, t, q]) => '<button data-f="' + k + '" class="' + (k === ctFiltro ? 'on' : '') + '" aria-pressed="' + (k === ctFiltro) + '">' + esc(t) + ' ' + q + '</button>').join('');
+  const l = ctVisiveis(), bx = ctBaixaveis(l).length;
+  $('ct-qtd').textContent = l.length + (l.length === 1 ? ' contato' : ' contatos') + (contatos.cheio ? ' (os mais recentes)' : '');
+  $('ct-baixar').disabled = !bx; $('ct-baixar').textContent = 'Baixar lista (' + bx + ')';
+  $('ct-lista').innerHTML = l.slice(0, ctMais).map((c) => { const [t, cl] = SIT[sit(c)], dd = [c.bairro && '📍 ' + c.bairro, c.veiculo && '🚗 ' + c.veiculo, c.valor && '🔧 ' + c.valor].filter(Boolean);
+    return '<div class="ct" data-id="' + esc(c.id) + '"><span class="l1"><span class="nm">' + esc(c.nome || 'Sem nome') + '</span><span class="hr">' + esc(c.ms ? new Date(c.ms).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '') + '</span></span>' +
+      '<span class="tags"><span class="tag ' + cl + '">' + esc(t) + '</span><span class="tag">' + esc(foneBonito(c.fone)) + '</span>' + (c.teste ? '<span class="tag">Seu número (teste)</span>' : '') + '</span>' +
+      (dd.length ? '<span class="dd">' + dd.map(esc).join('<br>') + '</span>' : '') +
+      '<span class="bts"><a href="https://wa.me/' + esc(c.fone) + '" target="_blank" rel="noopener">WhatsApp</a><button data-c="ver">Ver conversa</button><button class="neu" data-c="nao">' + (c.nao ? 'Voltar a permitir' : 'Não enviar mensagem') + '</button></span></div>'; }).join('') +
+    (l.length > ctMais ? '<div class="ctopo"><span></span><button id="ct-mais">Mostrar mais</button></div>' : '') || '<div class="vazio">' + (contatos.length ? 'Nenhum contato com essa busca.' : 'Nenhum contato ainda.<br>Quem escrever no WhatsApp entra aqui sozinho.') + '</div>';
+}
+$('ct-busca').addEventListener('input', () => { ctMais = 100; pintarContatos(); });
+$('ct-filtros').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { ctFiltro = b.dataset.f; ctMais = 100; const x = $('ct-filtros').scrollLeft; pintarContatos(); $('ct-filtros').scrollLeft = x; } });
+$('ct-lista').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('button'); if (!b) return; if (b.id === 'ct-mais') { ctMais += 100; pintarContatos(); return; }
+  const id = b.closest('.ct').dataset.id, c = contatos.find((x) => x.id === id); if (!c) return;
+  if (b.dataset.c === 'ver') { abrir(id); return; }
+  b.disabled = true;
+  try { const r = await srv({ acao: 'wpp_adm_contato', id, nao: !c.nao }); c.nao = r.nao === true; pintarContatos(); toast(c.nao ? 'Marcado: não enviar mensagem. Não entra na lista baixada.' : 'Liberado para mensagens'); } catch (e) { toast(e.message); b.disabled = false; }
+});
+$('ct-baixar').onclick = () => { // colunas phone, fn, ln e country já no formato de público da Meta
+  const cel = (v) => { let s = String(v == null ? '' : v).replace(/[\r\n]+/g, ' '); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const linhas = ctBaixaveis(ctVisiveis()).map((c) => { const p = String(c.nome || '').trim().split(/\s+/); return [c.fone, p[0] || '', p.slice(1).join(' '), 'BR', c.bairro, c.veiculo, c.valor, SIT[sit(c)][0], c.ms ? new Date(c.ms).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : ''].map(cel).join(','); });
+  const u = URL.createObjectURL(new Blob(['\ufeff' + ['phone,fn,ln,country,bairro,veiculo,valor,situacao,ultima_conversa'].concat(linhas).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = u; a.download = 'contatos-' + new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }) + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+  toast(linhas.length + ' contatos baixados');
+};
 async function lerLista() {
   let wErro = false;
   const [r, w] = await Promise.all([srv({ acao: 'atd_adm_lista' }), srv({ acao: 'wpp_adm_lista' }).catch(() => { wErro = true; return { conversas: [] }; })]);
@@ -220,7 +291,7 @@ function marcarFalha(e, m) { if (e.classList.contains('falhou')) return; e.class
 function abrir(id) {
   aberta = id; desde = 0; atual = null; vistos = {};
   $('aviso24').style.display = 'none'; txt.disabled = false; $('bt-env').disabled = false; txt.placeholder = 'Responder ao cliente…';
-  $('lista').style.display = 'none'; $('conv').style.display = 'flex'; $('hd-voltar').style.display = '';
+  $('abas').style.display = 'none'; $('cont').style.display = 'none'; $('lista').style.display = 'none'; $('conv').style.display = 'flex'; $('hd-voltar').style.display = '';
   $('msgs').innerHTML = ''; $('info').innerHTML = ''; $('acoes').innerHTML = '';
   if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
   tique();
